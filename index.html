@@ -24,6 +24,11 @@
   header.top { background: var(--green); color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }
   header.top .brand { font-size: 1.25rem; font-weight: 700; }
   header.top small { display: block; font-weight: 400; font-size: 0.85rem; opacity: 0.85; }
+  header.top .sync { margin-left: auto; font-size: 0.85rem; background: rgba(255,255,255,0.15); padding: 6px 12px; border-radius: 20px; cursor: pointer; }
+  header.top .sync.warn { background: #fff6e0; color: #8a5a00; }
+  header.top .sync.bad { background: #fdecea; color: #b42318; }
+  .steps li { margin-bottom: 10px; }
+  pre.code { max-height: 200px; overflow: auto; background: #f4f6f5; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 0.75rem; }
   .wrap { display: flex; min-height: calc(100vh - 64px); }
   nav { width: 230px; flex-shrink: 0; background: #fff; border-right: 1px solid var(--line); padding: 10px 0; }
   nav a { display: block; padding: 12px 20px; color: var(--ink); text-decoration: none; border-left: 4px solid transparent; }
@@ -119,6 +124,7 @@
 <body>
 <header class="top">
   <div class="brand"><span id="schoolName">Mowe School</span><small>School records</small></div>
+  <span id="sync" class="sync" onclick="go('settings')"></span>
 </header>
 <div class="wrap">
   <nav id="nav"></nav>
@@ -427,9 +433,9 @@ const NAV = [
 ];
 
 function go(path) { if (location.hash === '#' + path) route(); else location.hash = path; }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route());
 
-function route() {
+function route(keepScroll) {
   const h = location.hash.slice(1) || 'home';
   const [path, qs] = h.split('?');
   const p = path.split('/');
@@ -453,7 +459,7 @@ function route() {
   }
   $('#main').innerHTML = html;
   if (p[0] === 'list') drawTable(p[1]);
-  window.scrollTo(0, 0);
+  if (!keepScroll) window.scrollTo(0, 0);
 }
 
 function printHeader(title) {
@@ -474,14 +480,14 @@ function viewHome() {
 
   let warn = '';
   const hasData = DB.students.length || DB.payments.length || DB.staff.length;
-  if (hasData) {
+  if (hasData && !conn) {
     const days = s.lastBackup ? Math.floor((Date.now() - new Date(s.lastBackup)) / 86400000) : null;
     if (days === null) warn = `<div class="note bad">You have never saved a backup. If this computer breaks, all records will be lost. <button onclick="backup()" class="primary" style="margin-left:8px">Save a backup now</button></div>`;
     else if (days >= 7) warn = `<div class="note">Your last backup was ${days} days ago. <button onclick="backup()" class="primary" style="margin-left:8px">Save a backup now</button></div>`;
   }
 
   const start = !DB.students.length ? `<div class="card"><h2 style="margin-top:0">Getting started</h2><ol>
-    <li>Go to <a href="#settings">Settings and backup</a>. Type the school name, the current session and term, and the school fees for each class.</li>
+    <li>Go to <a href="#settings">Settings and backup</a>. Connect to the school's Google Sheet, then type the school name, the current session and term, and the school fees for each class.</li>
     <li>Go to <a href="#list/students">Students</a> and add each child.</li>
     <li>Add your <a href="#list/staff">staff</a>.</li>
     <li>From then on, record payments, attendance and scores as they happen.</li>
@@ -639,6 +645,12 @@ function saveForm(key, id, form) {
   r.updated = new Date().toISOString();
   if (existing) DB[key][DB[key].indexOf(existing)] = r; else DB[key].push(r);
   if (!save()) return;
+  queue({ a: 'upsert', key, ids: [r.id] });
+  if (key === 'students' && existing && fullName(existing) !== fullName(r)) {
+    const pIds = DB.payments.filter(x => x.student === r.id).map(x => x.id), rIds = DB.results.filter(x => x.student === r.id).map(x => x.id);
+    if (pIds.length) queue({ a: 'upsert', key: 'payments', ids: pIds });
+    if (rIds.length) queue({ a: 'upsert', key: 'results', ids: rIds });
+  }
   toast('Saved');
   if (again) {
     const keep = key === 'payments' ? '' : key === 'students' ? '?cls=' + encodeURIComponent(r.cls) : '';
@@ -656,12 +668,19 @@ function deleteRecord(key, id) {
   }
   if (!confirm(msg)) return;
   DB[key] = DB[key].filter(x => x.id !== id);
+  save();
+  queue({ a: 'remove', key, ids: [id] });
   if (key === 'students') {
+    const pIds = DB.payments.filter(p => p.student === id).map(p => p.id), rIds = DB.results.filter(p => p.student === id).map(p => p.id);
+    const aIds = DB.attendance.filter(a => (a.absent || []).includes(id) || (a.present || []).includes(id)).map(a => a.id);
     DB.payments = DB.payments.filter(p => p.student !== id);
     DB.results = DB.results.filter(p => p.student !== id);
     DB.attendance.forEach(a => { a.absent = (a.absent || []).filter(x => x !== id); a.present = (a.present || []).filter(x => x !== id); });
-  }
-  save(); toast('Deleted'); go('list/' + key);
+    save();
+    if (pIds.length) queue({ a: 'remove', key: 'payments', ids: pIds });
+    if (rIds.length) queue({ a: 'remove', key: 'results', ids: rIds });
+    if (aIds.length) queue({ a: 'upsert', key: 'attendance', ids: aIds });
+  } toast('Deleted'); go('list/' + key);
 }
 
 function studentRelated(s) {
@@ -783,7 +802,7 @@ function saveAttendance(form) {
   let rec = DB.attendance.find(a => a.date === attState.date && a.cls === attState.cls);
   if (!rec) { rec = { id: uid(), date: attState.date, cls: attState.cls }; DB.attendance.push(rec); }
   rec.present = present; rec.absent = absent; rec.updated = new Date().toISOString();
-  save(); toast(`Saved: ${present.length} present, ${absent.length} absent`); route();
+  save(); queue({ a: 'upsert', key: 'attendance', ids: [rec.id] }); toast(`Saved: ${present.length} present, ${absent.length} absent`); route();
 }
 
 /* ---------- score sheet ---------- */
@@ -821,22 +840,24 @@ function rowTotal(input) {
 }
 
 function saveScores(form) {
-  const s = S(); let saved = 0, removed = 0; const errs = [];
+  const s = S(); let saved = 0, removed = 0; const errs = [], savedIds = [], removedIds = [];
   form.querySelectorAll('tbody tr').forEach(tr => {
     const id = tr.dataset.id;
     const ca = tr.querySelector('[name^=ca_]').value.trim(), ex = tr.querySelector('[name^=exam_]').value.trim();
     const existing = DB.results.find(r => r.student === id && r.subject === scoreState.subject && r.session === scoreState.session && r.term === scoreState.term);
     if (ca === '' && ex === '') {
-      if (existing) { DB.results.splice(DB.results.indexOf(existing), 1); removed++; }
+      if (existing) { DB.results.splice(DB.results.indexOf(existing), 1); removed++; removedIds.push(existing.id); }
       return;
     }
     if (num(ca) > s.caMax || num(ex) > s.examMax || num(ca) < 0 || num(ex) < 0) { errs.push(stuName(id)); return; }
     const r = existing || { id: uid(), student: id, subject: scoreState.subject, session: scoreState.session, term: scoreState.term, cls: scoreState.cls, created: new Date().toISOString() };
     r.ca = num(ca); r.exam = num(ex); r.updated = new Date().toISOString(); scoreTotals(r);
     if (!existing) DB.results.push(r);
-    saved++;
+    saved++; savedIds.push(r.id);
   });
   save();
+  if (savedIds.length) queue({ a: 'upsert', key: 'results', ids: savedIds });
+  if (removedIds.length) queue({ a: 'remove', key: 'results', ids: removedIds });
   if (errs.length) {
     $('#formErr').innerHTML = `<div class="note bad">These scores are too high and were not saved: ${esc(errs.join(', '))}. Test is out of ${s.caMax}, exam is out of ${s.examMax}.</div>`;
     toast(saved + ' saved, ' + errs.length + ' need fixing');
@@ -894,9 +915,10 @@ function viewSettings() {
   const s = S();
   const last = s.lastBackup ? fmtDate(s.lastBackup.slice(0, 10)) : 'never';
   return `<h1>Settings and backup</h1><p class="lead">School details, classes, subjects and fees. Backups are saved here too.</p>
+  ${sheetsCard()}
   <div class="card">
     <h2 style="margin-top:0">Backup</h2>
-    <p>All records are kept inside this browser on this computer. If the computer is lost, broken, or the browser history is cleared, the records go with it. Save a backup file at least once a week and copy it to a flash drive, your email or Google Drive.</p>
+    <p>${conn ? 'The Google Sheet keeps the records online, and Google keeps its own version history. A backup file is still a good extra copy once a month.' : 'Right now the records are kept inside this browser on this computer only. If the computer is lost, broken, or the browser history is cleared, the records go with it. Connect to Google Sheets above, or save a backup file at least once a week and copy it to a flash drive or email.'}</p>
     <p>Last backup: <strong>${last}</strong>.</p>
     <div class="bar">
       <button class="primary big" onclick="backup()">Save a backup file</button>
@@ -955,7 +977,7 @@ function saveSettings(form) {
   s.subjects = e.subjects.value.split('\n').map(x => x.trim()).filter(Boolean);
   s.fees = {};
   s.classes.forEach(c => { if (fees[c]) s.fees[c] = fees[c]; });
-  save(); toast('Settings saved'); route();
+  save(); queue({ a: 'settings' }); toast('Settings saved'); route();
 }
 
 function promoteAll() {
@@ -970,7 +992,8 @@ function promoteAll() {
     if (i === cl.length - 1) { k.status = 'Graduated'; grad++; }
     else { k.cls = cl[i + 1]; moved++; }
   });
-  save(); alert(moved + ' students moved up. ' + grad + ' graduated.'); route();
+  save(); queue({ a: 'upsert', key: 'students', ids: kids.map(k => k.id) });
+  alert(moved + ' students moved up. ' + grad + ' graduated.'); route();
 }
 
 function backup() {
@@ -992,17 +1015,18 @@ function restore(input) {
     const d = parsed && parsed.data;
     if (!d || !Array.isArray(d.students)) { alert('This file is not a backup file from this system.'); return; }
     const when = parsed.savedAt ? fmtDate(parsed.savedAt.slice(0, 10)) : 'an unknown date';
-    if (!confirm('This backup was saved on ' + when + ' and has ' + d.students.length + ' students and ' + (d.payments || []).length + ' payments.\n\nRestoring will REPLACE all records on this computer with the records in the backup. Continue?')) return;
-    DB = mergeDB(d); save(); toast('Records restored'); go('home');
+    if (!confirm('This backup was saved on ' + when + ' and has ' + d.students.length + ' students and ' + (d.payments || []).length + ' payments.\n\nRestoring will REPLACE all records on this computer' + (conn ? ' AND in the Google Sheet' : '') + ' with the records in the backup. Continue?')) return;
+    DB = mergeDB(d); save();
+    if (conn) { pending = []; queue({ a: 'replaceAll' }); } toast('Records restored'); go('home');
   };
   reader.readAsText(file);
   input.value = '';
 }
 
 function wipe() {
-  const word = prompt('This deletes every record on this computer. Type DELETE to confirm.');
+  const word = prompt('This deletes every record on this computer' + (conn ? ' AND in the Google Sheet' : '') + '. Type DELETE to confirm.');
   if (word !== 'DELETE') { if (word !== null) alert('Nothing was deleted.'); return; }
-  DB = blankDB(); save(); toast('All records deleted'); go('home');
+  DB = blankDB(); save(); if (conn) { pending = []; queue({ a: 'replaceAll' }); } toast('All records deleted'); go('home');
 }
 
 /* ---------- help ---------- */
@@ -1032,14 +1056,493 @@ function viewHelp() {
     <li>In September only, press "Promote all students" to move everybody up one class.</li>
   </ol></div>
   <div class="card"><h2 style="margin-top:0">Keep the records safe</h2><ul>
-    <li>The records live only on this computer, inside this browser. Use the same computer and the same browser every time.</li>
-    <li>Every Friday, go to Settings and backup and press "Save a backup file". Copy the file to a flash drive or send it to the school email.</li>
-    <li>Do not clear the browser history or "site data" on this computer.</li>
+    <li>Look at the top right corner. "Saved to Google Sheets" means everything is safe online. "Saved on this computer only" means this computer is not connected yet: connect it in Settings and backup.</li>
+    <li>If the internet goes off, keep working. The top corner shows how many changes are waiting. They are sent when the internet comes back. Don't clear the browser history while changes are waiting.</li>
+    <li>Staff can open the Google Sheet to read records, sort or print them. Don't change the "Record ID" column or the header row.</li>
+    <li>You can paste a list of students straight into the Students tab of the Google Sheet (surname, first name, class and so on, leaving Record ID empty). The page picks them up the next time it loads.</li>
+    <li>Once a month, save a backup file from Settings and backup as an extra copy.</li>
     <li>If a child leaves, change their Status to "Left the school". Don't delete them, so their payment history stays.</li>
   </ul></div></div>`;
 }
 
+/* ---------- online storage in Google Sheets ---------- */
+const CONN_KEY = 'mowe-school-connection', PENDING_KEY = 'mowe-school-pending';
+const TAB_NAMES = { students: 'Students', staff: 'Staff', payments: 'Payments', attendance: 'Attendance', results: 'Results', expenses: 'Expenses', inventory: 'Store items', notes: 'Notes and events' };
+let conn = JSON.parse(localStorage.getItem(CONN_KEY) || 'null');
+let pending = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
+let flushing = false, retryTimer = null, opCounter = 0, lastRefresh = 0;
+
+function tabSpec(key) {
+  const cols = [['id', 'Record ID']];
+  if (key === 'attendance') {
+    cols.push(['date', 'Date'], ['cls', 'Class'], ['_presentCount', 'Number present', 1], ['_absentCount', 'Number absent', 1], ['_absentNames', 'Absent students'], ['present', 'Present (IDs)'], ['absent', 'Absent (IDs)']);
+  } else {
+    SECTIONS[key].fields.forEach(f => {
+      if (f.t === 'student') cols.push([f.k, 'Student ID'], ['_studentName', 'Student name']);
+      else cols.push([f.k, f.l, f.t === 'money' || f.t === 'number' ? 1 : 0]);
+    });
+  }
+  if (key === 'payments' || key === 'results') cols.push(['cls', 'Class']);
+  if (key === 'results') cols.push(['total', 'Total', 1], ['grade', 'Grade']);
+  cols.push(['created', 'Created'], ['updated', 'Last changed']);
+  return { name: TAB_NAMES[key], columns: cols };
+}
+
+function allTabs() { const t = {}; Object.keys(TAB_NAMES).forEach(k => t[k] = tabSpec(k)); return t; }
+
+function rowFor(key, r) {
+  const o = Object.assign({}, r);
+  if (r.student) o._studentName = stuName(r.student);
+  if (key === 'attendance') {
+    o._presentCount = (r.present || []).length;
+    o._absentCount = (r.absent || []).length;
+    o._absentNames = (r.absent || []).map(stuName).join(', ');
+  }
+  return o;
+}
+
+function normalise(d) {
+  Object.keys(SECTIONS).forEach(key => {
+    const numeric = SECTIONS[key].fields.filter(f => f.t === 'money' || f.t === 'number').map(f => f.k);
+    if (key === 'results') numeric.push('total');
+    d[key].forEach(r => numeric.forEach(k => { if (r[k] !== '' && r[k] != null) r[k] = num(r[k]); }));
+  });
+  d.attendance.forEach(a => ['present', 'absent'].forEach(k => {
+    if (!Array.isArray(a[k])) a[k] = String(a[k] || '').split(',').map(x => x.trim()).filter(Boolean);
+  }));
+}
+
+async function api(body) {
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 60000);
+  let res;
+  try {
+    res = await fetch(conn.url, { method: 'POST', body: JSON.stringify(Object.assign({ password: conn.password }, body)), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctrl.signal });
+  } finally { clearTimeout(t); }
+  let j;
+  try { j = await res.json(); } catch (e) { throw Object.assign(new Error('The Google Sheet link did not answer properly. Check the link in Settings and backup.'), { server: true }); }
+  if (!j.ok) {
+    const msg = { 'wrong-password': 'The password is wrong. Fix it in Settings and backup.', 'no-password': 'The password has not been set in the Google Sheet yet.', busy: 'The Google Sheet is busy. Trying again shortly.' }[j.error] || j.error;
+    throw Object.assign(new Error(msg), { server: j.error !== 'busy' });
+  }
+  return j;
+}
+
+function setSync(state, msg) {
+  const el = $('#sync'); if (!el) return;
+  const n = pending.length;
+  const map = {
+    local: ['Saved on this computer only', 'warn'],
+    ok: ['Saved to Google Sheets', ''],
+    saving: ['Saving...', ''],
+    loading: ['Getting latest records...', ''],
+    offline: ['No internet. ' + n + (n === 1 ? ' change' : ' changes') + ' waiting', 'warn'],
+    error: ['Problem saving: ' + (msg || ''), 'bad']
+  };
+  const [text, cls] = map[state] || map.ok;
+  el.textContent = text; el.className = 'sync ' + cls; el.title = msg || '';
+}
+
+function queue(op) {
+  if (!conn) return;
+  opCounter++;
+  const last = pending[pending.length - 1];
+  if (op.a === 'upsert' && last && last.a === 'upsert' && last.key === op.key && pending.length > 1) {
+    op.ids.forEach(id => { if (!last.ids.includes(id)) last.ids.push(id); });
+  } else pending.push(op);
+  localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+  flush();
+}
+
+function buildRequest(op) {
+  switch (op.a) {
+    case 'upsert': return { action: 'upsert', tab: tabSpec(op.key), records: op.ids.map(id => DB[op.key].find(r => r.id === id)).filter(Boolean).map(r => rowFor(op.key, r)) };
+    case 'remove': return { action: 'remove', tab: tabSpec(op.key), ids: op.ids };
+    case 'settings': return { action: 'settings', settings: DB.settings };
+    case 'replaceAll': return { action: 'replaceAll', tabs: allTabs(), data: Object.fromEntries(Object.keys(TAB_NAMES).map(k => [k, DB[k].map(r => rowFor(k, r))])), settings: DB.settings };
+  }
+}
+
+async function flush() {
+  if (!conn || flushing) return;
+  flushing = true;
+  try {
+    while (pending.length) {
+      setSync('saving');
+      await api(buildRequest(pending[0]));
+      pending.shift();
+      localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    }
+    setSync('ok');
+  } catch (e) {
+    setSync(e.server ? 'error' : 'offline', e.message);
+    clearTimeout(retryTimer); retryTimer = setTimeout(flush, 30000);
+  } finally { flushing = false; }
+}
+
+async function refresh(force) {
+  if (!conn || flushing) return;
+  if (!force && Date.now() - lastRefresh < 30000) return;
+  lastRefresh = Date.now();
+  await flush();
+  if (pending.length) return;
+  const before = opCounter;
+  try {
+    setSync('loading');
+    const j = await api({ action: 'load', tabs: allTabs() });
+    if (opCounter !== before || pending.length) { setTimeout(() => refresh(true), 3000); return; }
+    applyServer(j.data);
+    setSync('ok');
+  } catch (e) { setSync(e.server ? 'error' : 'offline', e.message); }
+}
+
+function applyServer(d) {
+  const nd = blankDB();
+  Object.keys(TAB_NAMES).forEach(k => nd[k] = d[k] || []);
+  if (d.settings) Object.assign(nd.settings, d.settings);
+  nd.settings.lastBackup = DB.settings.lastBackup;
+  normalise(nd);
+  DB = nd; save();
+  const a = document.activeElement;
+  if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+  const v = (location.hash.slice(1) || 'home').split('/')[0];
+  if (['form', 'scores', 'attendance', 'settings'].includes(v)) return;
+  route(true);
+}
+
+const localCounts = () => DB.students.length + ' students, ' + DB.payments.length + ' payments';
+const hasLocalData = () => Object.keys(TAB_NAMES).some(k => DB[k].length);
+
+async function connectSheets(form) {
+  const url = form.url.value.trim(), password = form.password.value;
+  const msg = t => $('#connErr').innerHTML = t ? `<div class="note bad">${esc(t)}</div>` : '';
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return msg('This does not look like the web app link. It should start with https://script.google.com/');
+  if (!password) return msg('Please type the password.');
+  msg(''); form.querySelector('button[type=submit]').textContent = 'Connecting...';
+  const old = conn; conn = { url, password };
+  let data;
+  try { data = (await api({ action: 'load', tabs: allTabs() })).data; }
+  catch (e) {
+    conn = old; form.querySelector('button[type=submit]').textContent = 'Connect';
+    return msg(e.server ? e.message : 'Could not reach the Google Sheet. Check the internet connection and the link.');
+  }
+  if (data.empty) {
+    if (hasLocalData()) {
+      if (!confirm('The Google Sheet is empty. Copy the records on this computer (' + localCounts() + ') into it?')) { conn = old; return route(); }
+      pending = [{ a: 'replaceAll' }];
+    } else pending = [{ a: 'settings' }];
+  } else {
+    if (hasLocalData() && !confirm('The Google Sheet already has records (' + (data.students || []).length + ' students). This computer will now use the records in the Google Sheet. Records typed only on this computer will be replaced. Continue?')) { conn = old; return route(); }
+    pending = [];
+    applyServer(data);
+  }
+  localStorage.setItem(CONN_KEY, JSON.stringify(conn));
+  localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+  toast('Connected to Google Sheets');
+  route(); flush();
+}
+
+function disconnectSheets() {
+  if (pending.length && !confirm(pending.length + ' changes have not reached the Google Sheet yet. They will stay on this computer only. Disconnect anyway?')) return;
+  if (!pending.length && !confirm('Stop saving to the Google Sheet on this computer? The records already in the Google Sheet are not touched.')) return;
+  conn = null; pending = [];
+  localStorage.removeItem(CONN_KEY); localStorage.removeItem(PENDING_KEY);
+  setSync('local'); route();
+}
+
+function copyScript() {
+  const code = $('#gsCode').textContent.trim();
+  const done = () => toast('Script copied. Now paste it in Apps Script.');
+  const fallback = () => { const box = $('#scriptBox'); box.style.display = 'block'; box.value = code; box.focus(); box.select(); try { document.execCommand('copy'); done(); } catch (e) { alert('Select all the text in the box and copy it.'); } };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
+}
+
+function sheetsCard() {
+  if (conn) return `<div class="card">
+    <h2 style="margin-top:0">Online storage (Google Sheets)</h2>
+    <div class="note good">This computer is connected. Every change is saved to the school's Google Sheet, and other computers see it too.</div>
+    <p class="muted">If the internet goes off, keep working. Changes wait on this computer and are sent when the internet comes back.</p>
+    <div class="bar"><button class="primary" onclick="refresh(true)">Get latest records now</button><button onclick="disconnectSheets()">Disconnect this computer</button></div>
+  </div>`;
+  return `<div class="card">
+    <h2 style="margin-top:0">Online storage (Google Sheets)</h2>
+    <p>Connect to a Google Sheet so the records are kept safely online and every computer and phone sees the same records. Staff can also open the Google Sheet to read the records.</p>
+    <p><strong>Already set up?</strong> Only fill in the link and password below.</p>
+    <details><summary style="cursor:pointer;font-weight:600;margin-bottom:10px">First time setup (about 10 minutes, once only)</summary>
+    <ol class="steps">
+      <li>On a computer, sign in to the school's Gmail account. Go to <strong>sheets.new</strong> to make a new Google Sheet. Name it "School records".</li>
+      <li>In the sheet, click <strong>Extensions</strong>, then <strong>Apps Script</strong>. A new tab opens.</li>
+      <li>Delete everything in the big box. Come back here, press <button type="button" onclick="copyScript()">Copy the script</button>, then paste it into the box. Press the save icon (the floppy disk).</li>
+      <li>Go back to the Google Sheet tab and reload the page. A new menu called <strong>School records</strong> appears at the top (it can take 10 seconds). Click it, then <strong>Set or change the password</strong>.<br>
+        Google asks for permission the first time. Click <strong>Continue</strong>, choose the school account, click <strong>Advanced</strong>, then <strong>Go to ... (unsafe)</strong>, then <strong>Allow</strong>. Google says "unsafe" because the script was written for the school and not checked by Google. Then click the menu again and type a password.</li>
+      <li>In the Apps Script tab, click <strong>Deploy</strong>, then <strong>New deployment</strong>. Click the gear next to "Select type" and choose <strong>Web app</strong>. Set "Execute as" to <strong>Me</strong> and "Who has access" to <strong>Anyone</strong>. Click <strong>Deploy</strong>. Copy the <strong>Web app URL</strong>. (Only people with the password can read or change the records.)</li>
+      <li>Paste the link and the password below and press Connect.</li>
+    </ol>
+    <textarea id="scriptBox" style="display:none;min-height:160px;font-family:monospace;font-size:0.75rem" readonly></textarea>
+    </details>
+    <form onsubmit="event.preventDefault();connectSheets(this)">
+      <div class="grid" style="margin-top:14px">
+        <label class="field"><span>Web app link</span><input name="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label>
+        <label class="field"><span>Password</span><input name="password" type="password" autocomplete="off"></label>
+      </div>
+      <div id="connErr"></div>
+      <div class="bar"><button type="submit" class="primary">Connect</button></div>
+    </form>
+  </div>`;
+}
+
 route();
+if (conn) { setSync(pending.length ? 'offline' : 'ok'); refresh(true); } else setSync('local');
+setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 180000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+window.addEventListener('online', flush);
+</script>
+<script type="text/plain" id="gsCode">
+/*
+  School records: Google Sheets storage.
+
+  Paste this whole file into the school's Google Sheet
+  (Extensions, then Apps Script), save, then follow the steps
+  in "Settings and backup" on the records page.
+
+  Each kind of record gets its own tab. Staff can read the tabs
+  freely. Please don't rename the header row or change the
+  "Record ID" column.
+*/
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('School records')
+    .addItem('Set or change the password', 'setPassword')
+    .addToUi();
+}
+
+function setPassword() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Set the password',
+    'Type a password for the records page. Staff will type it once on each computer or phone.',
+    ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var pw = r.getResponseText().trim();
+  if (pw.length < 6) { ui.alert('Please use at least 6 characters.'); return; }
+  PropertiesService.getScriptProperties().setProperty('PASSWORD', pw);
+  ui.alert('Password saved. Keep it somewhere safe.');
+}
+
+function doGet() {
+  return out({ ok: true, message: 'The school records storage is working.' });
+}
+
+function doPost(e) {
+  var req;
+  try { req = JSON.parse(e.postData.contents); }
+  catch (err) { return out({ ok: false, error: 'bad-request' }); }
+
+  var pw = PropertiesService.getScriptProperties().getProperty('PASSWORD');
+  if (!pw) return out({ ok: false, error: 'no-password' });
+  if (req.password !== pw) return out({ ok: false, error: 'wrong-password' });
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return out({ ok: false, error: 'busy' });
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    switch (req.action) {
+      case 'ping': return out({ ok: true });
+      case 'load': return out({ ok: true, data: loadAll(ss, req.tabs) });
+      case 'upsert': upsert(ss, req.tab, req.records); return out({ ok: true });
+      case 'remove': removeIds(ss, req.tab, req.ids); return out({ ok: true });
+      case 'settings': writeSettings(ss, req.settings); return out({ ok: true });
+      case 'replaceAll': replaceAll(ss, req.tabs, req.data, req.settings); return out({ ok: true });
+      default: return out({ ok: false, error: 'unknown-action' });
+    }
+  } catch (err) {
+    return out({ ok: false, error: String((err && err.message) || err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function out(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function newId() {
+  return Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+}
+
+function ensureRows(sh, n) {
+  var max = sh.getMaxRows();
+  if (n > max) sh.insertRowsAfter(max, n - max);
+}
+
+function ensureCols(sh, n) {
+  var max = sh.getMaxColumns();
+  if (n > max) sh.insertColumnsAfter(max, n - max);
+}
+
+/* Finds which column holds each field. The field key is kept as a note on the header cell. */
+function headerMap(sh, spec) {
+  var lastCol = sh.getLastColumn();
+  var keys = lastCol ? sh.getRange(1, 1, 1, lastCol).getNotes()[0].map(String) : [];
+  var labels = lastCol ? sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0] : [];
+  var map = {};
+  keys.forEach(function (k, i) { if (k && map[k] === undefined) map[k] = i; });
+  spec.columns.forEach(function (c) {
+    if (map[c[0]] !== undefined) return;
+    var li = labels.indexOf(c[1]);
+    if (li >= 0 && !keys[li]) { map[c[0]] = li; keys[li] = c[0]; sh.getRange(1, li + 1).setNote(c[0]); }
+  });
+  spec.columns.forEach(function (c) {
+    if (map[c[0]] !== undefined) return;
+    var col = Math.max(keys.length, labels.length);
+    ensureCols(sh, col + 1);
+    sh.getRange(1, col + 1).setNumberFormat('@').setValue(c[1]).setNote(c[0])
+      .setFontWeight('bold').setBackground('#e8f3ec');
+    keys[col] = c[0]; labels[col] = c[1]; map[c[0]] = col;
+  });
+  if (sh.getFrozenRows() < 1) sh.setFrozenRows(1);
+  return { map: map, width: Math.max(keys.length, labels.length) };
+}
+
+function cellValue(v, isNum) {
+  if (v === null || v === undefined || v === '') return '';
+  if (isNum) {
+    var n = Number(String(v).replace(/,/g, ''));
+    return isNaN(n) ? String(v) : n;
+  }
+  var s = Array.isArray(v) ? v.join(',') : String(v);
+  return /^[=+]/.test(s) ? "'" + s : s;
+}
+
+function upsert(ss, spec, records) {
+  if (!records || !records.length) return;
+  var sh = ss.getSheetByName(spec.name) || ss.insertSheet(spec.name);
+  var h = headerMap(sh, spec);
+  var last = sh.getLastRow();
+  var ids = last > 1 ? sh.getRange(2, h.map.id + 1, last - 1, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+  var appendRows = [], appendFmts = [];
+  records.forEach(function (rec) {
+    var idx = ids.indexOf(String(rec.id));
+    var row, fmt;
+    if (idx >= 0) {
+      var range = sh.getRange(idx + 2, 1, 1, h.width);
+      row = range.getValues()[0];
+      fmt = range.getNumberFormats()[0];
+    } else {
+      row = []; fmt = [];
+      for (var i = 0; i < h.width; i++) { row.push(''); fmt.push('@'); }
+    }
+    spec.columns.forEach(function (c) {
+      var col = h.map[c[0]];
+      row[col] = cellValue(rec[c[0]], c[2]);
+      fmt[col] = c[2] ? '#,##0.##' : '@';
+    });
+    if (idx >= 0) {
+      var r = sh.getRange(idx + 2, 1, 1, h.width);
+      r.setNumberFormats([fmt]);
+      r.setValues([row]);
+    } else {
+      appendRows.push(row); appendFmts.push(fmt);
+      ids.push(String(rec.id));
+    }
+  });
+  if (appendRows.length) {
+    var start = Math.max(sh.getLastRow(), 1) + 1;
+    ensureRows(sh, start + appendRows.length);
+    var ar = sh.getRange(start, 1, appendRows.length, h.width);
+    ar.setNumberFormats(appendFmts);
+    ar.setValues(appendRows);
+  }
+}
+
+function removeIds(ss, spec, ids) {
+  var sh = ss.getSheetByName(spec.name);
+  if (!sh || !ids || !ids.length) return;
+  var h = headerMap(sh, spec);
+  var last = sh.getLastRow();
+  if (last < 2) return;
+  var col = sh.getRange(2, h.map.id + 1, last - 1, 1).getDisplayValues();
+  var rows = [];
+  col.forEach(function (r, i) { if (ids.indexOf(r[0]) >= 0) rows.push(i + 2); });
+  ensureRows(sh, last + 1);
+  rows.sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r); });
+}
+
+function loadAll(ss, tabs) {
+  var data = {}, empty = true;
+  var tz = ss.getSpreadsheetTimeZone();
+  Object.keys(tabs).forEach(function (key) {
+    var spec = tabs[key];
+    var sh = ss.getSheetByName(spec.name);
+    data[key] = [];
+    if (!sh) return;
+    var h = headerMap(sh, spec);
+    var last = sh.getLastRow();
+    if (last < 2) return;
+    var range = sh.getRange(2, 1, last - 1, h.width);
+    var raw = range.getValues(), shown = range.getDisplayValues();
+    shown.forEach(function (v, i) {
+      if (v.every(function (x) { return x === ''; })) return;
+      var id = v[h.map.id];
+      if (!id) {
+        id = newId();
+        sh.getRange(i + 2, h.map.id + 1).setNumberFormat('@').setValue(id);
+      }
+      var o = { id: id };
+      spec.columns.forEach(function (c) {
+        var k = c[0];
+        if (k === 'id' || k.charAt(0) === '_') return;
+        var col = h.map[k], rv = raw[i][col], x;
+        if (rv instanceof Date) x = Utilities.formatDate(rv, tz, 'yyyy-MM-dd');
+        else if (c[2] && typeof rv === 'number') x = rv;
+        else x = v[col];
+        if (typeof x === 'string' && x.charAt(0) === "'") x = x.slice(1);
+        o[k] = x;
+      });
+      data[key].push(o);
+      empty = false;
+    });
+  });
+  data.settings = readSettings(ss);
+  data.empty = empty && !data.settings;
+  return data;
+}
+
+function readSettings(ss) {
+  var sh = ss.getSheetByName('Settings');
+  if (!sh || sh.getLastRow() < 2) return null;
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues();
+  var o = {};
+  vals.forEach(function (r) {
+    if (!r[0]) return;
+    try { o[r[0]] = JSON.parse(r[1]); } catch (e) { o[r[0]] = r[1]; }
+  });
+  return o;
+}
+
+function writeSettings(ss, settings) {
+  var sh = ss.getSheetByName('Settings') || ss.insertSheet('Settings');
+  sh.clearContents();
+  var rows = [['Setting', 'Value (change these on the records page, not here)']];
+  Object.keys(settings || {}).forEach(function (k) { rows.push([k, JSON.stringify(settings[k])]); });
+  ensureRows(sh, rows.length + 1);
+  var r = sh.getRange(1, 1, rows.length, 2);
+  r.setNumberFormat('@');
+  r.setValues(rows);
+  sh.getRange(1, 1, 1, 2).setFontWeight('bold').setBackground('#e8f3ec');
+  sh.setFrozenRows(1);
+}
+
+function replaceAll(ss, tabs, data, settings) {
+  Object.keys(tabs).forEach(function (key) {
+    var spec = tabs[key];
+    var sh = ss.getSheetByName(spec.name) || ss.insertSheet(spec.name);
+    sh.clear();
+    sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearNote();
+    headerMap(sh, spec);
+    upsert(ss, spec, (data && data[key]) || []);
+  });
+  writeSettings(ss, settings || {});
+}
 </script>
 </body>
 </html>

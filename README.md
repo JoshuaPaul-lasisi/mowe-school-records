@@ -27,13 +27,14 @@ Option 2, offline: download `index.html` from this page (green "Code" button, th
 
 ## Where the records are saved
 
-The records are saved inside the browser on the computer being used. They are not on the internet. This means:
+The records are saved in a Google Sheet in the school's Gmail account. Every computer and phone connected to it sees the same records, and staff can open the sheet to read them. The setup steps are in `docs/Google Sheets setup guide.docx` and on the page under Settings and backup.
 
-- Use one main computer and the same browser every time.
-- Do not clear the browser history or site data on that computer.
-- Save a backup every week from "Settings and backup". Copy the file to a flash drive or email it to the school.
-- To move records to another computer, save a backup, copy the file, then use "Restore from a backup file" on the other computer.
+Until a computer is connected, it keeps records inside its browser only. The top right corner of the page always says which: "Saved to Google Sheets" or "Saved on this computer only".
+
+If the internet goes off, keep working. Changes wait on the computer and are sent when the internet comes back.
+
+A backup file (Settings and backup) is still a good extra copy once a month.
 
 ## Changing the system
 
-Everything is in `index.html`. There is nothing to install.
+The page is `index.html`. The Google Sheets script is `google-sheets/Code.gs`, and a copy of it sits at the bottom of `index.html` (the block with id `gsCode`) so the page can copy it for setup. Keep the two the same.
