@@ -1,6 +1,6 @@
-# Mowe School Records
+# Debbyfield Schools Records
 
-A simple record system for the school. It is one web page. It works in any browser (Chrome, Edge, Firefox) on a computer or phone, and it works without internet once opened.
+A simple record system for Debbyfield Schools, Mowe, Ogun State. It is one web page. It works in any browser (Chrome, Edge, Firefox) on a computer or phone, and it works without internet once opened.
 
 ## What it keeps
 

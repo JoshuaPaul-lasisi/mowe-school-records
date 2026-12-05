@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mowe School Records</title>
+<title>Debbyfield Schools Records</title>
 <style>
   :root {
     --green: #1f6f43;
@@ -123,7 +123,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span id="schoolName">Mowe School</span><small>School records</small></div>
+  <div class="brand"><span id="schoolName">Debbyfield Schools</span><small>School records</small></div>
   <span id="sync" class="sync" onclick="go('settings')"></span>
 </header>
 <div class="wrap">
@@ -134,7 +134,7 @@
 
 <script>
 /* ------------------------------------------------------------------
-   Mowe School Records
+   Debbyfield Schools Records
    All records are kept in this browser (localStorage) on this device.
    Use "Settings and backup" to save a backup file regularly.
 ------------------------------------------------------------------- */
@@ -152,7 +152,7 @@ function currentSession() {
 function blankDB() {
   return {
     settings: {
-      schoolName: 'Mowe School', address: 'Mowe, Ogun State', phone: '',
+      schoolName: 'Debbyfield Schools', address: '9 Assemblies of God Road, Orunkole Phase 3, Obafemi-Owode, Mowe, Ogun State', phone: '',
       session: currentSession(), term: 'First term',
       classes: DEFAULT_CLASSES.slice(), subjects: DEFAULT_SUBJECTS.slice(),
       fees: {}, caMax: 40, examMax: 60, lastBackup: null
@@ -164,8 +164,15 @@ function blankDB() {
 function mergeDB(d) {
   const b = blankDB();
   for (const k in b) if (!(k in d)) d[k] = b[k];
-  d.settings = Object.assign(b.settings, d.settings || {});
+  d.settings = renameOld(Object.assign(b.settings, d.settings || {}));
   return d;
+}
+
+function renameOld(s) {
+  const fresh = blankDB().settings;
+  if (s.schoolName === 'Mowe School') s.schoolName = fresh.schoolName;
+  if (s.address === 'Mowe, Ogun State') s.address = fresh.address;
+  return s;
 }
 
 function load() {
@@ -246,7 +253,7 @@ function amountInWords(n) {
 function nextAdmNo() {
   const y = new Date().getFullYear(), used = new Set(DB.students.map(s => s.admNo));
   let i = DB.students.length + 1, code;
-  do { code = 'MS/' + y + '/' + pad(i, 3); i++; } while (used.has(code));
+  do { code = 'DFS/' + y + '/' + pad(i, 3); i++; } while (used.has(code));
   return code;
 }
 
@@ -966,7 +973,7 @@ function saveSettings(form) {
   const oldClasses = s.classes.slice();
   const fees = {};
   oldClasses.forEach((c, i) => { const v = e['fee_' + i] ? num(e['fee_' + i].value) : 0; if (v) fees[c] = v; });
-  s.schoolName = e.schoolName.value.trim() || 'Mowe School';
+  s.schoolName = e.schoolName.value.trim() || 'Debbyfield Schools';
   s.address = e.address.value.trim();
   s.phone = e.phone.value.trim();
   s.session = e.session.value.trim() || currentSession();
@@ -1198,7 +1205,7 @@ async function refresh(force) {
 function applyServer(d) {
   const nd = blankDB();
   Object.keys(TAB_NAMES).forEach(k => nd[k] = d[k] || []);
-  if (d.settings) Object.assign(nd.settings, d.settings);
+  if (d.settings) renameOld(Object.assign(nd.settings, d.settings));
   nd.settings.lastBackup = DB.settings.lastBackup;
   normalise(nd);
   DB = nd; save();
