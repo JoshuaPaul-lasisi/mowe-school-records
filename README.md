@@ -15,7 +15,7 @@ A simple record system for the school. It is one web page. It works in any brows
 
 ## How to open it
 
-Option 1, online: open the link https://joshuapaul-lasisi.github.io/mowe-school-records/ and bookmark it.
+Option 1, online: once GitHub Pages is turned on for this repository (Settings, Pages, deploy from the main branch), open https://joshuapaul-lasisi.github.io/mowe-school-records/ and bookmark it.
 
 Option 2, offline: download `index.html` from this page (green "Code" button, then "Download ZIP"), unzip it, and double-click `index.html`.
 
