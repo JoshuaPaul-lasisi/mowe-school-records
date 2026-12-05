@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mowe School Records</title>
+<style>
+  :root {
+    --green: #1f6f43;
+    --green-dark: #164f30;
+    --green-light: #e8f3ec;
+    --ink: #1d2430;
+    --muted: #5d6675;
+    --line: #d9dee5;
+    --bg: #f5f7f6;
+    --red: #b42318;
+    --red-light: #fdecea;
+    --amber-light: #fff6e0;
+    --amber: #8a5a00;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 17px; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.45; }
+  header.top { background: var(--green); color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }
+  header.top .brand { font-size: 1.25rem; font-weight: 700; }
+  header.top small { display: block; font-weight: 400; font-size: 0.85rem; opacity: 0.85; }
+  .wrap { display: flex; min-height: calc(100vh - 64px); }
+  nav { width: 230px; flex-shrink: 0; background: #fff; border-right: 1px solid var(--line); padding: 10px 0; }
+  nav a { display: block; padding: 12px 20px; color: var(--ink); text-decoration: none; border-left: 4px solid transparent; }
+  nav a:hover { background: var(--green-light); }
+  nav a.active { background: var(--green-light); border-left-color: var(--green); font-weight: 600; color: var(--green-dark); }
+  main { flex: 1; padding: 24px; max-width: 1150px; min-width: 0; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 28px 0 10px; }
+  p.lead { color: var(--muted); margin: 0 0 18px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+  .bar .grow { flex: 1; }
+  button, .btn { font: inherit; font-size: 0.95rem; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block; }
+  button:hover, .btn:hover { border-color: var(--green); }
+  button.primary, .btn.primary { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+  button.primary:hover { background: var(--green-dark); }
+  button.danger { color: var(--red); border-color: #f0b4ae; }
+  button.danger:hover { background: var(--red-light); }
+  button.big { padding: 14px 20px; font-size: 1rem; }
+  input, select, textarea { font: inherit; font-size: 1rem; padding: 10px 12px; border: 1px solid #b9c1cc; border-radius: 8px; background: #fff; width: 100%; color: var(--ink); }
+  input:focus, select:focus, textarea:focus { outline: 3px solid #a9d5b9; border-color: var(--green); }
+  textarea { min-height: 80px; resize: vertical; }
+  .filters input, .filters select { width: auto; min-width: 200px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px 20px; }
+  .field { display: block; }
+  .field > span { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.95rem; }
+  .field small { color: var(--muted); display: block; margin-top: 4px; }
+  .field.wide { grid-column: 1 / -1; }
+  .req { color: var(--red); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin: 16px 0; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .stat .n { font-size: 1.7rem; font-weight: 700; color: var(--green-dark); }
+  .stat .l { color: var(--muted); font-size: 0.9rem; }
+  .quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .quick button { text-align: left; padding: 16px; font-size: 1rem; }
+  .tablewrap { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eceff3; vertical-align: top; }
+  th { background: #f0f3f1; font-weight: 600; white-space: nowrap; }
+  tbody tr.click { cursor: pointer; }
+  tbody tr.click:hover { background: var(--green-light); }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tfoot td { font-weight: 700; background: #f7f9f8; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+  .note { background: var(--amber-light); color: var(--amber); border: 1px solid #f1d9a0; border-radius: 10px; padding: 12px 16px; margin: 12px 0; }
+  .note.good { background: var(--green-light); color: var(--green-dark); border-color: #b9dcc6; }
+  .note.bad { background: var(--red-light); color: var(--red); border-color: #f0b4ae; }
+  .muted { color: var(--muted); }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 0.85rem; background: #eef1f4; }
+  .pill.ok { background: var(--green-light); color: var(--green-dark); }
+  .pill.owe { background: var(--red-light); color: var(--red); }
+  .checklist label { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #eceff3; cursor: pointer; }
+  .checklist label:hover { background: #fafbfa; }
+  .checklist input { width: 24px; height: 24px; flex-shrink: 0; }
+  .checklist label.absent { background: var(--red-light); }
+  .scores input { width: 90px; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 22px; border-radius: 10px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 50; font-weight: 600; }
+  #toast.show { opacity: 1; }
+  .help ol li, .help ul li { margin-bottom: 8px; }
+  .print-only { display: none; }
+  .doc { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 28px; max-width: 760px; }
+  .doc .head { text-align: center; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 16px; }
+  .doc .head .name { font-size: 1.4rem; font-weight: 700; text-transform: uppercase; }
+  .doc dl { display: grid; grid-template-columns: 180px 1fr; gap: 8px 12px; margin: 0; }
+  .doc dt { color: var(--muted); }
+  .doc dd { margin: 0; font-weight: 600; }
+  .sign { display: flex; justify-content: space-between; gap: 30px; margin-top: 50px; }
+  .sign div { flex: 1; border-top: 1px solid var(--ink); padding-top: 6px; text-align: center; font-size: 0.9rem; }
+
+  @media (max-width: 800px) {
+    html { font-size: 16px; }
+    .wrap { display: block; }
+    nav { width: auto; display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 0; position: sticky; top: 0; z-index: 10; }
+    nav a { white-space: nowrap; border-left: 0; border-bottom: 4px solid transparent; padding: 12px 14px; }
+    nav a.active { border-bottom-color: var(--green); }
+    main { padding: 16px; }
+    .filters input, .filters select { width: 100%; min-width: 0; }
+    .doc dl { grid-template-columns: 1fr; }
+  }
+
+  @media print {
+    html { font-size: 12pt; }
+    body { background: #fff; }
+    header.top, nav, .no-print, #toast { display: none !important; }
+    .print-only { display: block; }
+    main { padding: 0; max-width: none; }
+    .tablewrap, .card, .doc { border: 0; padding: 0; }
+    th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    tr { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span id="schoolName">Mowe School</span><small>School records</small></div>
+</header>
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ------------------------------------------------------------------
+   Mowe School Records
+   All records are kept in this browser (localStorage) on this device.
+   Use "Settings and backup" to save a backup file regularly.
+------------------------------------------------------------------- */
+
+const STORE_KEY = 'mowe-school-records';
+const TERMS = ['First term', 'Second term', 'Third term'];
+const DEFAULT_CLASSES = ['Creche', 'Nursery 1', 'Nursery 2', 'Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6', 'JSS 1', 'JSS 2', 'JSS 3', 'SSS 1', 'SSS 2', 'SSS 3'];
+const DEFAULT_SUBJECTS = ['English Language', 'Mathematics', 'Basic Science', 'Basic Technology', 'Social Studies', 'Civic Education', 'Yoruba', 'Christian Religious Studies', 'Islamic Religious Studies', 'Agricultural Science', 'Computer Studies', 'Cultural and Creative Arts', 'Physical and Health Education', 'Home Economics', 'French'];
+
+function currentSession() {
+  const d = new Date(), y = d.getFullYear();
+  return d.getMonth() >= 8 ? y + '/' + (y + 1) : (y - 1) + '/' + y;
+}
+
+function blankDB() {
+  return {
+    settings: {
+      schoolName: 'Mowe School', address: 'Mowe, Ogun State', phone: '',
+      session: currentSession(), term: 'First term',
+      classes: DEFAULT_CLASSES.slice(), subjects: DEFAULT_SUBJECTS.slice(),
+      fees: {}, caMax: 40, examMax: 60, lastBackup: null
+    },
+    students: [], staff: [], payments: [], attendance: [], results: [], expenses: [], inventory: [], notes: []
+  };
+}
+
+function mergeDB(d) {
+  const b = blankDB();
+  for (const k in b) if (!(k in d)) d[k] = b[k];
+  d.settings = Object.assign(b.settings, d.settings || {});
+  return d;
+}
+
+function load() {
+  const raw = localStorage.getItem(STORE_KEY);
+  if (!raw) return blankDB();
+  try { return mergeDB(JSON.parse(raw)); }
+  catch (e) {
+    localStorage.setItem(STORE_KEY + '-damaged-' + Date.now(), raw);
+    alert('The saved records could not be read. A copy has been kept. Please restore from your latest backup file in "Settings and backup".');
+    return blankDB();
+  }
+}
+
+let DB = load();
+const S = () => DB.settings;
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); return true; }
+  catch (e) { alert('Could not save. The storage on this device may be full. Please save a backup file now from "Settings and backup".'); return false; }
+}
+
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+/* ---------- small helpers ---------- */
+const $ = sel => document.querySelector(sel);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = (n, l = 2) => String(n).padStart(l, '0');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const fmtDate = s => { if (!s) return ''; const [y, m, d] = s.split('-'); return d + '/' + m + '/' + y; };
+const num = v => { const x = parseFloat(String(v ?? '').replace(/[,₦\s]/g, '')); return isNaN(x) ? 0 : x; };
+const naira = n => '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 });
+const fullName = s => s ? [String(s.surname || '').toUpperCase(), s.firstName, s.otherNames].filter(Boolean).join(' ') : '(student deleted)';
+const stu = id => DB.students.find(s => s.id === id);
+const stuName = id => fullName(stu(id));
+const classIndex = c => { const i = S().classes.indexOf(c); return i < 0 ? 999 : i; };
+const inSchool = s => (s.status || 'In school') === 'In school';
+const byClassThenName = (a, b) => classIndex(a.cls) - classIndex(b.cls) || fullName(a).localeCompare(fullName(b));
+const byDateDesc = (a, b) => String(b.date || '').localeCompare(String(a.date || ''));
+const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+function grade(pct) { return pct >= 70 ? 'A' : pct >= 60 ? 'B' : pct >= 50 ? 'C' : pct >= 45 ? 'D' : pct >= 40 ? 'E' : 'F'; }
+const REMARK = { A: 'Excellent', B: 'Very good', C: 'Good', D: 'Fair', E: 'Poor', F: 'Fail' };
+
+function amountInWords(n) {
+  n = Math.floor(n);
+  if (!n) return 'Zero naira only';
+  const a = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const b = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const h = x => {
+    let s = '';
+    if (x >= 100) { s += a[Math.floor(x / 100)] + ' hundred'; x %= 100; if (x) s += ' and '; }
+    if (x >= 20) { s += b[Math.floor(x / 10)]; if (x % 10) s += '-' + a[x % 10]; }
+    else if (x > 0) s += a[x];
+    return s;
+  };
+  const parts = [];
+  for (const [v, w] of [[1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']]) {
+    if (n >= v) { parts.push(h(Math.floor(n / v)) + ' ' + w); n %= v; }
+  }
+  if (n) parts.push((parts.length && n < 100 ? 'and ' : '') + h(n));
+  const s = parts.join(' ') + ' naira only';
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function nextAdmNo() {
+  const y = new Date().getFullYear(), used = new Set(DB.students.map(s => s.admNo));
+  let i = DB.students.length + 1, code;
+  do { code = 'MS/' + y + '/' + pad(i, 3); i++; } while (used.has(code));
+  return code;
+}
+
+function nextReceipt() {
+  let max = 0;
+  DB.payments.forEach(p => { const m = String(p.receiptNo || '').match(/(\d+)/); if (m) max = Math.max(max, +m[1]); });
+  return 'R' + pad(max + 1, 5);
+}
+
+function studentOptions(val, onlyClass) {
+  const list = DB.students.filter(s => !onlyClass || s.cls === onlyClass).slice().sort(byClassThenName);
+  const groups = {};
+  list.forEach(s => {
+    const g = inSchool(s) ? (s.cls || 'No class') : 'Former students';
+    (groups[g] = groups[g] || []).push(s);
+  });
+  const order = Object.keys(groups).sort((x, y) => (x === 'Former students') - (y === 'Former students') || classIndex(x) - classIndex(y));
+  return '<option value="">Choose a student</option>' + order.map(g =>
+    `<optgroup label="${esc(g)}">` + groups[g].map(s =>
+      `<option value="${s.id}" ${s.id === val ? 'selected' : ''}>${esc(fullName(s))} (${esc(s.admNo || '')})</option>`).join('') + '</optgroup>').join('');
+}
+
+function optionList(opts, val, blank) {
+  const list = opts.slice();
+  if (val && !list.includes(val)) list.push(val);
+  return (blank ? `<option value="">${esc(blank)}</option>` : '') + list.map(o => `<option value="${esc(o)}" ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('');
+}
+
+/* ---------- what each record type holds ---------- */
+const SECTIONS = {
+  students: {
+    title: 'Students', one: 'student',
+    lead: 'Every child in the school. Click a name to see or change their details.',
+    fields: [
+      { k: 'admNo', l: 'Admission number', req: true, def: nextAdmNo, help: 'Filled in for you. You can change it.' },
+      { k: 'surname', l: 'Surname', req: true },
+      { k: 'firstName', l: 'First name', req: true },
+      { k: 'otherNames', l: 'Other names' },
+      { k: 'gender', l: 'Gender', t: 'select', opts: ['Female', 'Male'] },
+      { k: 'dob', l: 'Date of birth', t: 'date' },
+      { k: 'cls', l: 'Class', t: 'select', opts: () => S().classes, req: true },
+      { k: 'parentName', l: 'Parent or guardian' },
+      { k: 'parentPhone', l: 'Parent phone number', t: 'tel' },
+      { k: 'parentPhone2', l: 'Second phone number', t: 'tel' },
+      { k: 'address', l: 'Home address', t: 'textarea' },
+      { k: 'admitted', l: 'Date admitted', t: 'date', def: today },
+      { k: 'status', l: 'Status', t: 'select', opts: ['In school', 'Graduated', 'Left the school'], def: () => 'In school', req: true },
+      { k: 'notes', l: 'Other information (health, allergies, special needs)', t: 'textarea' }
+    ],
+    cols: [['Adm. no', 'admNo'], ['Name', r => fullName(r)], ['Class', 'cls'], ['Gender', 'gender'], ['Parent phone', 'parentPhone'], ['Status', r => inSchool(r) ? 'In school' : r.status]],
+    classOf: r => r.cls,
+    sort: byClassThenName,
+    related: r => studentRelated(r)
+  },
+  staff: {
+    title: 'Staff', one: 'staff member',
+    lead: 'Teachers and other workers.',
+    fields: [
+      { k: 'name', l: 'Full name', req: true },
+      { k: 'role', l: 'Job or role', help: 'For example: Class teacher, Bursar, Cleaner, Driver' },
+      { k: 'cls', l: 'Class in charge of', t: 'select', opts: () => S().classes, blank: 'None' },
+      { k: 'gender', l: 'Gender', t: 'select', opts: ['Female', 'Male'] },
+      { k: 'phone', l: 'Phone number', t: 'tel' },
+      { k: 'email', l: 'Email', t: 'email' },
+      { k: 'employed', l: 'Date employed', t: 'date' },
+      { k: 'salary', l: 'Monthly salary', t: 'money' },
+      { k: 'bank', l: 'Bank name' },
+      { k: 'account', l: 'Account number' },
+      { k: 'nok', l: 'Next of kin and phone' },
+      { k: 'address', l: 'Home address', t: 'textarea' },
+      { k: 'status', l: 'Status', t: 'select', opts: ['Working', 'Left'], def: () => 'Working', req: true },
+      { k: 'notes', l: 'Other information', t: 'textarea' }
+    ],
+    cols: [['Name', 'name'], ['Role', 'role'], ['Class', 'cls'], ['Phone', 'phone'], ['Salary', r => r.salary ? naira(r.salary) : '', 'num'], ['Status', 'status']],
+    classOf: r => r.cls,
+    sort: (a, b) => (a.status === 'Left') - (b.status === 'Left') || String(a.name).localeCompare(b.name),
+    beforeSave: r => { r.salary = r.salary === '' ? '' : num(r.salary); }
+  },
+  payments: {
+    title: 'Fees and payments', one: 'payment',
+    lead: 'Every payment received from parents. Each payment gets a receipt number.',
+    fields: [
+      { k: 'student', l: 'Student', t: 'student', req: true },
+      { k: 'purpose', l: 'What is the payment for?', t: 'select', opts: ['School fees', 'Uniform', 'Books', 'Transport', 'PTA levy', 'Exam fee', 'Lesson fee', 'Other'], def: () => 'School fees', req: true },
+      { k: 'amount', l: 'Amount paid', t: 'money', req: true },
+      { k: 'date', l: 'Date paid', t: 'date', def: today, req: true },
+      { k: 'session', l: 'Session', def: () => S().session, req: true },
+      { k: 'term', l: 'Term', t: 'select', opts: TERMS, def: () => S().term, req: true },
+      { k: 'method', l: 'How was it paid?', t: 'select', opts: ['Cash', 'Bank transfer', 'POS', 'Cheque', 'Other'], def: () => 'Cash' },
+      { k: 'receiptNo', l: 'Receipt number', def: nextReceipt, req: true },
+      { k: 'receivedBy', l: 'Received by' },
+      { k: 'note', l: 'Note', t: 'textarea' }
+    ],
+    cols: [['Date', r => fmtDate(r.date)], ['Receipt', 'receiptNo'], ['Student', r => stuName(r.student)], ['Class', 'cls'], ['For', 'purpose'], ['Term', r => r.term + ' ' + r.session], ['Amount', r => naira(r.amount), 'num']],
+    total: r => num(r.amount),
+    classOf: r => r.cls,
+    sort: (a, b) => byDateDesc(a, b) || String(b.receiptNo).localeCompare(String(a.receiptNo)),
+    beforeSave: r => { r.amount = num(r.amount); if (r.amount <= 0) return 'Please type the amount paid.'; const s = stu(r.student); r.cls = s ? s.cls : ''; },
+    actions: [['Who is owing school fees?', "go('owing')"]],
+    formActions: r => r.id ? `<button type="button" onclick="go('receipt/${r.id}')">Print receipt</button>` : ''
+  },
+  results: {
+    title: 'Results', one: 'score',
+    lead: 'Test and exam scores. The fastest way to add scores is "Enter scores for a class".',
+    fields: [
+      { k: 'student', l: 'Student', t: 'student', req: true },
+      { k: 'subject', l: 'Subject', t: 'select', opts: () => S().subjects, req: true },
+      { k: 'session', l: 'Session', def: () => S().session, req: true },
+      { k: 'term', l: 'Term', t: 'select', opts: TERMS, def: () => S().term, req: true },
+      { k: 'ca', l: 'Test score (CA)', t: 'number', help: 'Out of ' + 40 },
+      { k: 'exam', l: 'Exam score', t: 'number', help: 'Out of ' + 60 }
+    ],
+    cols: [['Student', r => stuName(r.student)], ['Class', 'cls'], ['Subject', 'subject'], ['Term', r => r.term + ' ' + r.session], ['CA', 'ca', 'num'], ['Exam', 'exam', 'num'], ['Total', 'total', 'num'], ['Grade', 'grade']],
+    classOf: r => r.cls,
+    sort: (a, b) => String(b.session).localeCompare(a.session) || TERMS.indexOf(b.term) - TERMS.indexOf(a.term) || classIndex(a.cls) - classIndex(b.cls) || stuName(a.student).localeCompare(stuName(b.student)) || String(a.subject).localeCompare(b.subject),
+    beforeSave: r => {
+      r.ca = num(r.ca); r.exam = num(r.exam);
+      if (r.ca > S().caMax) return 'The test score cannot be more than ' + S().caMax + '.';
+      if (r.exam > S().examMax) return 'The exam score cannot be more than ' + S().examMax + '.';
+      const dup = DB.results.find(x => x.id !== r.id && x.student === r.student && x.subject === r.subject && x.session === r.session && x.term === r.term);
+      if (dup) return 'This student already has a ' + r.subject + ' score for ' + r.term + ' ' + r.session + '. Open that one and change it instead.';
+      const s = stu(r.student); if (!r.cls && s) r.cls = s.cls;
+      scoreTotals(r);
+    },
+    actions: [['Enter scores for a class', "go('scores')", true], ['Print report card', "go('report')"]]
+  },
+  expenses: {
+    title: 'Expenses', one: 'expense',
+    lead: 'Money the school spends.',
+    fields: [
+      { k: 'date', l: 'Date', t: 'date', def: today, req: true },
+      { k: 'description', l: 'What was bought or paid for?', req: true },
+      { k: 'category', l: 'Type of expense', t: 'select', opts: ['Salaries', 'Repairs', 'Stationery', 'Fuel and generator', 'Electricity', 'Water', 'Food', 'Cleaning', 'Transport', 'Building', 'Other'], def: () => 'Other' },
+      { k: 'amount', l: 'Amount', t: 'money', req: true },
+      { k: 'paidTo', l: 'Paid to' },
+      { k: 'approvedBy', l: 'Approved by' },
+      { k: 'note', l: 'Note', t: 'textarea' }
+    ],
+    cols: [['Date', r => fmtDate(r.date)], ['Description', 'description'], ['Type', 'category'], ['Paid to', 'paidTo'], ['Amount', r => naira(r.amount), 'num']],
+    total: r => num(r.amount),
+    sort: byDateDesc,
+    beforeSave: r => { r.amount = num(r.amount); if (r.amount <= 0) return 'Please type the amount.'; }
+  },
+  inventory: {
+    title: 'Store items', one: 'item',
+    lead: 'Things the school owns: furniture, books, equipment.',
+    fields: [
+      { k: 'name', l: 'Item name', req: true },
+      { k: 'category', l: 'Type', t: 'select', opts: ['Furniture', 'Books', 'Teaching materials', 'Sports', 'Electronics', 'Kitchen', 'Cleaning', 'Uniforms', 'Other'], def: () => 'Other' },
+      { k: 'qty', l: 'How many?', t: 'number' },
+      { k: 'location', l: 'Where is it kept?' },
+      { k: 'condition', l: 'Condition', t: 'select', opts: ['Good', 'Needs repair', 'Bad'], def: () => 'Good' },
+      { k: 'date', l: 'Date added', t: 'date', def: today },
+      { k: 'note', l: 'Note', t: 'textarea' }
+    ],
+    cols: [['Item', 'name'], ['Type', 'category'], ['How many', 'qty', 'num'], ['Kept at', 'location'], ['Condition', 'condition']],
+    sort: (a, b) => String(a.name).localeCompare(b.name)
+  },
+  notes: {
+    title: 'Notes and events', one: 'note',
+    lead: 'Meetings, events, visitors, incidents and announcements.',
+    fields: [
+      { k: 'date', l: 'Date', t: 'date', def: today, req: true },
+      { k: 'kind', l: 'Type', t: 'select', opts: ['Event', 'Meeting', 'Visitor', 'Incident', 'Announcement', 'Other'], def: () => 'Event' },
+      { k: 'title', l: 'Title', req: true },
+      { k: 'details', l: 'Details', t: 'textarea' }
+    ],
+    cols: [['Date', r => fmtDate(r.date)], ['Type', 'kind'], ['Title', 'title'], ['Details', r => String(r.details || '').slice(0, 80)]],
+    sort: byDateDesc
+  }
+};
+
+function scoreTotals(r) {
+  r.total = num(r.ca) + num(r.exam);
+  const max = num(S().caMax) + num(S().examMax) || 100;
+  r.grade = grade(r.total / max * 100);
+}
+
+/* ---------- navigation ---------- */
+const NAV = [
+  ['home', 'Home'], ['list/students', 'Students'], ['list/staff', 'Staff'], ['list/payments', 'Fees and payments'],
+  ['attendance', 'Attendance'], ['list/results', 'Results'], ['list/expenses', 'Expenses'], ['list/inventory', 'Store items'],
+  ['list/notes', 'Notes and events'], ['settings', 'Settings and backup'], ['help', 'How to use']
+];
+
+function go(path) { if (location.hash === '#' + path) route(); else location.hash = path; }
+window.addEventListener('hashchange', route);
+
+function route() {
+  const h = location.hash.slice(1) || 'home';
+  const [path, qs] = h.split('?');
+  const p = path.split('/');
+  const q = Object.fromEntries(new URLSearchParams(qs || ''));
+  $('#schoolName').textContent = S().schoolName;
+  document.title = S().schoolName + ' Records';
+  const navKey = p[0] === 'form' ? 'list/' + p[1] : ({ owing: 'list/payments', receipt: 'list/payments', scores: 'list/results', report: 'list/results' }[p[0]] || path);
+  $('#nav').innerHTML = NAV.map(([k, l]) => `<a href="#${k}" class="${k === navKey ? 'active' : ''}">${esc(l)}</a>`).join('');
+  let html;
+  switch (p[0]) {
+    case 'list': html = SECTIONS[p[1]] ? viewList(p[1]) : viewHome(); break;
+    case 'form': html = SECTIONS[p[1]] ? viewForm(p[1], p[2], q) : viewHome(); break;
+    case 'attendance': html = viewAttendance(); break;
+    case 'scores': html = viewScores(); break;
+    case 'report': html = viewReport(q); break;
+    case 'owing': html = viewOwing(); break;
+    case 'receipt': html = viewReceipt(p[1]); break;
+    case 'settings': html = viewSettings(); break;
+    case 'help': html = viewHelp(); break;
+    default: html = viewHome();
+  }
+  $('#main').innerHTML = html;
+  if (p[0] === 'list') drawTable(p[1]);
+  window.scrollTo(0, 0);
+}
+
+function printHeader(title) {
+  return `<div class="print-only" style="margin-bottom:12px"><strong style="font-size:1.3rem">${esc(S().schoolName)}</strong><br>${esc(title)}<br><span class="muted">Printed ${fmtDate(today())}</span></div>`;
+}
+
+/* ---------- home ---------- */
+function viewHome() {
+  const s = S();
+  const active = DB.students.filter(inSchool);
+  const staff = DB.staff.filter(x => x.status !== 'Left');
+  const termPay = DB.payments.filter(p => p.session === s.session && p.term === s.term);
+  const collected = termPay.reduce((t, p) => t + num(p.amount), 0);
+  const month = today().slice(0, 7);
+  const spent = DB.expenses.filter(e => String(e.date).startsWith(month)).reduce((t, e) => t + num(e.amount), 0);
+  const owing = owingList().filter(o => o.balance > 0);
+  const attToday = DB.attendance.filter(a => a.date === today()).length;
+
+  let warn = '';
+  const hasData = DB.students.length || DB.payments.length || DB.staff.length;
+  if (hasData) {
+    const days = s.lastBackup ? Math.floor((Date.now() - new Date(s.lastBackup)) / 86400000) : null;
+    if (days === null) warn = `<div class="note bad">You have never saved a backup. If this computer breaks, all records will be lost. <button onclick="backup()" class="primary" style="margin-left:8px">Save a backup now</button></div>`;
+    else if (days >= 7) warn = `<div class="note">Your last backup was ${days} days ago. <button onclick="backup()" class="primary" style="margin-left:8px">Save a backup now</button></div>`;
+  }
+
+  const start = !DB.students.length ? `<div class="card"><h2 style="margin-top:0">Getting started</h2><ol>
+    <li>Go to <a href="#settings">Settings and backup</a>. Type the school name, the current session and term, and the school fees for each class.</li>
+    <li>Go to <a href="#list/students">Students</a> and add each child.</li>
+    <li>Add your <a href="#list/staff">staff</a>.</li>
+    <li>From then on, record payments, attendance and scores as they happen.</li>
+    <li>Save a backup at least once a week.</li></ol></div>` : '';
+
+  return `<h1>Welcome</h1><p class="lead">${esc(s.session)} session, ${esc(s.term)}. Today is ${fmtDate(today())}.</p>
+  ${warn}${start}
+  <div class="stats">
+    <div class="stat"><div class="n">${active.length}</div><div class="l">Students in school</div></div>
+    <div class="stat"><div class="n">${staff.length}</div><div class="l">Staff working</div></div>
+    <div class="stat"><div class="n">${naira(collected)}</div><div class="l">Money received this term</div></div>
+    <div class="stat"><div class="n">${owing.length}</div><div class="l">Students owing school fees this term</div></div>
+    <div class="stat"><div class="n">${naira(spent)}</div><div class="l">Spent this month</div></div>
+    <div class="stat"><div class="n">${attToday ? attToday + (attToday === 1 ? ' class' : ' classes') : 'Not yet'}</div><div class="l">Attendance taken today</div></div>
+  </div>
+  <h2>What do you want to do?</h2>
+  <div class="quick">
+    <button onclick="go('form/students/new')">Add a new student</button>
+    <button onclick="go('form/payments/new')">Record a payment</button>
+    <button onclick="go('attendance')">Take attendance</button>
+    <button onclick="go('scores')">Enter scores for a class</button>
+    <button onclick="go('report')">Print a report card</button>
+    <button onclick="go('owing')">See who is owing</button>
+    <button onclick="go('form/expenses/new')">Record an expense</button>
+    <button onclick="go('form/staff/new')">Add a staff member</button>
+  </div>`;
+}
+
+/* ---------- generic list ---------- */
+const listState = {};
+
+function viewList(key) {
+  const sec = SECTIONS[key];
+  const st = listState[key] = listState[key] || { q: '', cls: '' };
+  const classFilter = sec.classOf ? `<select onchange="listState['${key}'].cls=this.value;drawTable('${key}')">${optionList(S().classes, st.cls, 'All classes')}</select>` : '';
+  const extra = (sec.actions || []).map(([l, fn, main]) => `<button class="${main ? 'primary' : ''}" onclick="${fn}">${esc(l)}</button>`).join('');
+  return `${printHeader(sec.title)}<div class="no-print"><h1>${esc(sec.title)}</h1><p class="lead">${esc(sec.lead)}</p></div>
+  <div class="bar no-print">
+    <button class="primary" onclick="go('form/${key}/new')">+ Add ${esc(sec.one)}</button>${extra}
+    <span class="grow"></span>
+    <button onclick="downloadCSV('${key}')">Download for Excel</button>
+    <button onclick="window.print()">Print</button>
+  </div>
+  <div class="bar filters no-print">
+    <input type="search" placeholder="Search..." value="${esc(st.q)}" oninput="listState['${key}'].q=this.value;drawTable('${key}')">
+    ${classFilter}
+    <span id="count" class="muted"></span>
+  </div>
+  <div class="tablewrap" id="tbl"></div>`;
+}
+
+function cellText(col, r) { return typeof col[1] === 'function' ? col[1](r) : (r[col[1]] ?? ''); }
+
+function filteredRows(key) {
+  const sec = SECTIONS[key], st = listState[key] || { q: '', cls: '' };
+  let rows = DB[key].slice();
+  if (sec.sort) rows.sort(sec.sort);
+  if (st.cls && sec.classOf) rows = rows.filter(r => sec.classOf(r) === st.cls);
+  const q = st.q.trim().toLowerCase();
+  if (q) rows = rows.filter(r => sec.cols.some(c => String(cellText(c, r)).toLowerCase().includes(q)));
+  return rows;
+}
+
+function drawTable(key) {
+  const sec = SECTIONS[key], rows = filteredRows(key);
+  $('#count').textContent = rows.length + (rows.length === 1 ? ' record' : ' records');
+  if (!rows.length) {
+    $('#tbl').innerHTML = `<div class="empty">${DB[key].length ? 'Nothing matches your search.' : 'No records yet. Click "+ Add ' + esc(sec.one) + '" to add the first one.'}</div>`;
+    return;
+  }
+  const head = '<tr>' + sec.cols.map(c => `<th class="${c[2] || ''}">${esc(c[0])}</th>`).join('') + '</tr>';
+  const body = rows.map(r => `<tr class="click" onclick="go('form/${key}/${r.id}')">` + sec.cols.map(c => `<td class="${c[2] || ''}">${esc(cellText(c, r))}</td>`).join('') + '</tr>').join('');
+  let foot = '';
+  if (sec.total) {
+    const t = rows.reduce((s, r) => s + sec.total(r), 0);
+    foot = `<tfoot><tr><td colspan="${sec.cols.length - 1}">Total</td><td class="num">${naira(t)}</td></tr></tfoot>`;
+  }
+  $('#tbl').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody>${foot}</table>`;
+}
+
+function csvCell(v) { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+
+function downloadCSV(key) {
+  const sec = SECTIONS[key], rows = filteredRows(key);
+  const fields = sec.fields.slice();
+  const header = fields.map(f => f.l);
+  const extra = [];
+  if (fields.some(f => f.t === 'student') && key !== 'students') extra.push(['Class', r => r.cls]);
+  if (key === 'results') extra.push(['Total', r => r.total], ['Grade', r => r.grade]);
+  const lines = [header.concat(extra.map(e => e[0])).map(csvCell).join(',')];
+  rows.forEach(r => {
+    const vals = fields.map(f => f.t === 'student' ? stuName(r[f.k]) : f.t === 'date' ? fmtDate(r[f.k]) : r[f.k]);
+    extra.forEach(e => vals.push(e[1](r)));
+    lines.push(vals.map(csvCell).join(','));
+  });
+  download(sec.title + ' ' + today() + '.csv', '﻿' + lines.join('\r\n'), 'text/csv');
+}
+
+/* ---------- generic form ---------- */
+function fieldHTML(f, val) {
+  const name = `name="${f.k}" id="f_${f.k}"`, req = f.req ? ' required' : '';
+  let input;
+  switch (f.t) {
+    case 'select': input = `<select ${name}${req}>${optionList(typeof f.opts === 'function' ? f.opts() : f.opts, val, f.req ? '' : (f.blank || ' '))}</select>`; break;
+    case 'student': input = `<select ${name}${req}>${studentOptions(val)}</select>`; break;
+    case 'textarea': input = `<textarea ${name}>${esc(val)}</textarea>`; break;
+    case 'money': input = `<input ${name} inputmode="decimal" placeholder="₦" value="${val === '' || val == null ? '' : esc(Number(val).toLocaleString('en-NG'))}"${req}>`; break;
+    case 'number': input = `<input ${name} type="number" step="any" min="0" value="${esc(val)}"${req}>`; break;
+    case 'date': case 'tel': case 'email': input = `<input ${name} type="${f.t}" value="${esc(val)}"${req}>`; break;
+    default: input = `<input ${name} value="${esc(val)}"${req}>`;
+  }
+  let help = f.help;
+  if (f.k === 'ca') help = 'Out of ' + S().caMax;
+  if (f.k === 'exam') help = 'Out of ' + S().examMax;
+  return `<label class="field ${f.t === 'textarea' ? 'wide' : ''}"><span>${esc(f.l)}${f.req ? ' <span class="req">*</span>' : ''}</span>${input}${help ? `<small>${esc(help)}</small>` : ''}</label>`;
+}
+
+function viewForm(key, id, q) {
+  const sec = SECTIONS[key], isNew = id === 'new';
+  const r = isNew ? {} : DB[key].find(x => x.id === id);
+  if (!r) return `<div class="note bad">This record was not found. It may have been deleted.</div><button onclick="go('list/${key}')">Back</button>`;
+  const fields = sec.fields.map(f => fieldHTML(f, isNew ? (q[f.k] ?? (f.def ? f.def() : '')) : r[f.k])).join('');
+  const title = isNew ? 'Add ' + sec.one : (key === 'students' ? fullName(r) : 'Change ' + sec.one);
+  return `<h1>${esc(title)}</h1><p class="lead">Fields marked <span class="req">*</span> must be filled.</p>
+  <form class="card" onsubmit="event.preventDefault();saveForm('${key}','${isNew ? 'new' : r.id}',this)">
+    <div class="grid">${fields}</div>
+    <div id="formErr"></div>
+    <div class="bar" style="margin-top:20px">
+      <button type="submit" class="primary big">Save</button>
+      ${isNew ? `<button type="submit" class="big" onclick="this.form.again=true">Save and add another</button>` : ''}
+      <button type="button" onclick="history.length > 1 ? history.back() : go('list/${key}')">Cancel</button>
+      ${sec.formActions ? sec.formActions(r) : ''}
+      <span class="grow"></span>
+      ${isNew ? '' : `<button type="button" class="danger" onclick="deleteRecord('${key}','${r.id}')">Delete</button>`}
+    </div>
+  </form>
+  ${!isNew && sec.related ? sec.related(r) : ''}`;
+}
+
+function saveForm(key, id, form) {
+  const sec = SECTIONS[key], again = form.again; form.again = false;
+  const isNew = id === 'new';
+  const existing = isNew ? null : DB[key].find(x => x.id === id);
+  const r = Object.assign({}, existing || { id: uid(), created: new Date().toISOString() });
+  for (const f of sec.fields) {
+    const el = form.elements[f.k];
+    r[f.k] = el ? el.value.trim() : '';
+  }
+  const missing = sec.fields.filter(f => f.req && !r[f.k]).map(f => f.l);
+  let err = missing.length ? 'Please fill in: ' + missing.join(', ') + '.' : '';
+  if (!err && key === 'students' && DB.students.some(s => s.id !== r.id && s.admNo === r.admNo)) err = 'Another student already has admission number ' + r.admNo + '.';
+  if (!err && key === 'payments' && DB.payments.some(p => p.id !== r.id && p.receiptNo === r.receiptNo)) err = 'Receipt number ' + r.receiptNo + ' has been used already.';
+  if (!err && sec.beforeSave) err = sec.beforeSave(r) || '';
+  if (err) { $('#formErr').innerHTML = `<div class="note bad">${esc(err)}</div>`; return; }
+  r.updated = new Date().toISOString();
+  if (existing) DB[key][DB[key].indexOf(existing)] = r; else DB[key].push(r);
+  if (!save()) return;
+  toast('Saved');
+  if (again) {
+    const keep = key === 'payments' ? '' : key === 'students' ? '?cls=' + encodeURIComponent(r.cls) : '';
+    if (location.hash === '#form/' + key + '/new' + keep) route(); else location.hash = 'form/' + key + '/new' + keep;
+  } else if (key === 'payments' && isNew) go('receipt/' + r.id);
+  else go('list/' + key);
+}
+
+function deleteRecord(key, id) {
+  const sec = SECTIONS[key];
+  let msg = 'Delete this ' + sec.one + '? This cannot be undone.';
+  if (key === 'students') {
+    const n = DB.payments.filter(p => p.student === id).length + DB.results.filter(p => p.student === id).length;
+    msg = 'Delete this student? Their ' + n + ' payment and score records will also be deleted. This cannot be undone.\n\nIf the child has left the school, it is better to change their Status to "Left the school" instead.';
+  }
+  if (!confirm(msg)) return;
+  DB[key] = DB[key].filter(x => x.id !== id);
+  if (key === 'students') {
+    DB.payments = DB.payments.filter(p => p.student !== id);
+    DB.results = DB.results.filter(p => p.student !== id);
+    DB.attendance.forEach(a => { a.absent = (a.absent || []).filter(x => x !== id); a.present = (a.present || []).filter(x => x !== id); });
+  }
+  save(); toast('Deleted'); go('list/' + key);
+}
+
+function studentRelated(s) {
+  const pays = DB.payments.filter(p => p.student === s.id).sort(byDateDesc);
+  const total = pays.reduce((t, p) => t + num(p.amount), 0);
+  const fee = num(S().fees[s.cls]);
+  const paidFees = pays.filter(p => p.purpose === 'School fees' && p.session === S().session && p.term === S().term).reduce((t, p) => t + num(p.amount), 0);
+  let absent = 0, taken = 0;
+  DB.attendance.forEach(a => {
+    if ((a.absent || []).includes(s.id)) { absent++; taken++; }
+    else if ((a.present || []).includes(s.id)) taken++;
+  });
+  return `<div class="card">
+    <h2 style="margin-top:0">This term</h2>
+    ${fee ? `<p>School fees for ${esc(s.cls)}: ${naira(fee)}. Paid: ${naira(paidFees)}. ${paidFees >= fee ? '<span class="pill ok">Fully paid</span>' : `<span class="pill owe">Owing ${naira(fee - paidFees)}</span>`}</p>` : '<p class="muted">School fees for this class have not been set. Set them in Settings and backup.</p>'}
+    <p>Attendance: absent ${absent} out of ${taken} days recorded.</p>
+    <div class="bar">
+      <button class="primary" onclick="go('form/payments/new?student=${s.id}')">Record a payment for this student</button>
+      <button onclick="go('report?student=${s.id}')">Report card</button>
+    </div>
+    <h2>Payments (${pays.length}, total ${naira(total)})</h2>
+    ${pays.length ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Receipt</th><th>For</th><th>Term</th><th class="num">Amount</th></tr></thead><tbody>` +
+      pays.map(p => `<tr class="click" onclick="go('form/payments/${p.id}')"><td>${fmtDate(p.date)}</td><td>${esc(p.receiptNo)}</td><td>${esc(p.purpose)}</td><td>${esc(p.term + ' ' + p.session)}</td><td class="num">${naira(p.amount)}</td></tr>`).join('') +
+      '</tbody></table></div>' : '<p class="muted">No payments recorded yet.</p>'}
+  </div>`;
+}
+
+/* ---------- receipt ---------- */
+function viewReceipt(id) {
+  const p = DB.payments.find(x => x.id === id);
+  if (!p) return '<div class="note bad">Payment not found.</div>';
+  const s = stu(p.student) || {};
+  return `<div class="bar no-print"><button class="primary" onclick="window.print()">Print receipt</button><button onclick="go('form/payments/${p.id}')">Change this payment</button><button onclick="go('form/payments/new')">Record another payment</button><button onclick="go('list/payments')">Back to payments</button></div>
+  <div class="note good no-print">Payment saved. You can print the receipt now.</div>
+  <div class="doc">
+    <div class="head"><div class="name">${esc(S().schoolName)}</div><div>${esc(S().address)}${S().phone ? ' · ' + esc(S().phone) : ''}</div><div style="margin-top:8px;font-weight:700">PAYMENT RECEIPT</div></div>
+    <dl>
+      <dt>Receipt number</dt><dd>${esc(p.receiptNo)}</dd>
+      <dt>Date</dt><dd>${fmtDate(p.date)}</dd>
+      <dt>Received from</dt><dd>${esc(s.parentName || '')}${s.parentName ? ', for ' : ''}${esc(fullName(s))}</dd>
+      <dt>Class</dt><dd>${esc(p.cls || s.cls || '')}</dd>
+      <dt>Admission number</dt><dd>${esc(s.admNo || '')}</dd>
+      <dt>Payment for</dt><dd>${esc(p.purpose)}, ${esc(p.term)} ${esc(p.session)}</dd>
+      <dt>Amount</dt><dd style="font-size:1.3rem">${naira(p.amount)}</dd>
+      <dt>Amount in words</dt><dd>${esc(amountInWords(p.amount))}</dd>
+      <dt>Paid by</dt><dd>${esc(p.method || '')}</dd>
+      ${p.note ? `<dt>Note</dt><dd>${esc(p.note)}</dd>` : ''}
+    </dl>
+    <div class="sign"><div>Received by${p.receivedBy ? ': ' + esc(p.receivedBy) : ''}</div><div>Signature and stamp</div></div>
+  </div>`;
+}
+
+/* ---------- owing ---------- */
+function owingList() {
+  const s = S();
+  return DB.students.filter(inSchool).map(st => {
+    const fee = num(s.fees[st.cls]);
+    const paid = DB.payments.filter(p => p.student === st.id && p.purpose === 'School fees' && p.session === s.session && p.term === s.term).reduce((t, p) => t + num(p.amount), 0);
+    return { st, fee, paid, balance: fee - paid };
+  }).filter(o => o.fee > 0);
+}
+
+const owingState = { cls: '', show: 'owing' };
+function viewOwing() {
+  const s = S();
+  const anyFee = s.classes.some(c => num(s.fees[c]) > 0);
+  if (!anyFee) return `<h1>Who is owing school fees?</h1><div class="note">School fees for each class have not been set yet. Go to <a href="#settings">Settings and backup</a> and type the fee for each class.</div>`;
+  let list = owingList().sort((a, b) => byClassThenName(a.st, b.st));
+  if (owingState.cls) list = list.filter(o => o.st.cls === owingState.cls);
+  if (owingState.show === 'owing') list = list.filter(o => o.balance > 0);
+  const totals = list.reduce((t, o) => ({ fee: t.fee + o.fee, paid: t.paid + o.paid, bal: t.bal + Math.max(0, o.balance) }), { fee: 0, paid: 0, bal: 0 });
+  return `${printHeader('School fees: ' + s.term + ', ' + s.session + ' session')}
+  <div class="no-print"><h1>Who is owing school fees?</h1><p class="lead">${esc(s.term)}, ${esc(s.session)} session. Only payments marked "School fees" for this term are counted. Change the term in Settings and backup.</p></div>
+  <div class="bar filters no-print">
+    <select onchange="owingState.cls=this.value;route()">${optionList(s.classes, owingState.cls, 'All classes')}</select>
+    <select onchange="owingState.show=this.value;route()"><option value="owing" ${owingState.show === 'owing' ? 'selected' : ''}>Only those owing</option><option value="all" ${owingState.show === 'all' ? 'selected' : ''}>Everybody</option></select>
+    <span class="grow"></span><button onclick="window.print()">Print</button>
+  </div>
+  <div class="tablewrap">${list.length ? `<table><thead><tr><th>Student</th><th>Class</th><th>Parent phone</th><th class="num">Fee</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead><tbody>
+    ${list.map(o => `<tr class="click" onclick="go('form/students/${o.st.id}')"><td>${esc(fullName(o.st))}</td><td>${esc(o.st.cls)}</td><td>${esc(o.st.parentPhone || '')}</td><td class="num">${naira(o.fee)}</td><td class="num">${naira(o.paid)}</td><td class="num">${o.balance > 0 ? `<span class="pill owe">${naira(o.balance)}</span>` : '<span class="pill ok">Paid</span>'}</td></tr>`).join('')}
+  </tbody><tfoot><tr><td colspan="3">${list.length} students</td><td class="num">${naira(totals.fee)}</td><td class="num">${naira(totals.paid)}</td><td class="num">${naira(totals.bal)}</td></tr></tfoot></table>` : '<div class="empty">Nobody is owing. Well done.</div>'}</div>`;
+}
+
+/* ---------- attendance ---------- */
+const attState = { cls: '', date: '' };
+function viewAttendance() {
+  const s = S();
+  if (!attState.cls) attState.cls = s.classes[0] || '';
+  if (!attState.date) attState.date = today();
+  const kids = DB.students.filter(x => inSchool(x) && x.cls === attState.cls).sort(byClassThenName);
+  const rec = DB.attendance.find(a => a.date === attState.date && a.cls === attState.cls);
+  const absent = new Set(rec ? rec.absent : []);
+  const history = DB.attendance.slice().sort((a, b) => b.date.localeCompare(a.date) || classIndex(a.cls) - classIndex(b.cls)).slice(0, 40);
+  return `<h1>Attendance</h1><p class="lead">Choose the class and the date. Everyone is ticked as present. Untick any child who is absent, then press Save.</p>
+  <div class="bar filters">
+    <select onchange="attState.cls=this.value;route()">${optionList(s.classes, attState.cls)}</select>
+    <input type="date" value="${attState.date}" onchange="attState.date=this.value||today();route()">
+  </div>
+  ${rec ? `<div class="note good">Attendance for ${esc(attState.cls)} on ${fmtDate(attState.date)} was already taken. You can change it below.</div>` : ''}
+  ${kids.length ? `<form class="card" style="padding:0" onsubmit="event.preventDefault();saveAttendance(this)">
+      <div class="bar" style="padding:12px 14px;margin:0;border-bottom:1px solid var(--line)"><strong class="grow">${kids.length} students in ${esc(attState.cls)}</strong>
+        <button type="button" onclick="markAll(this.form,true)">Tick all</button><button type="button" onclick="markAll(this.form,false)">Untick all</button></div>
+      <div class="checklist">${kids.map(k => `<label class="${absent.has(k.id) ? 'absent' : ''}"><input type="checkbox" name="present" value="${k.id}" ${absent.has(k.id) ? '' : 'checked'} onchange="this.parentNode.className=this.checked?'':'absent'"> ${esc(fullName(k))}</label>`).join('')}</div>
+      <div class="bar" style="padding:14px;margin:0"><button class="primary big" type="submit">Save attendance</button><span id="attCount" class="muted"></span></div>
+    </form>` : `<div class="note">There are no students in ${esc(attState.cls)} yet.</div>`}
+  <h2>Recent attendance</h2>
+  ${history.length ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Class</th><th class="num">Present</th><th class="num">Absent</th><th>Absent students</th></tr></thead><tbody>
+    ${history.map(a => `<tr class="click" onclick="attState.cls='${esc(a.cls)}';attState.date='${a.date}';route()"><td>${fmtDate(a.date)}</td><td>${esc(a.cls)}</td><td class="num">${(a.present || []).length}</td><td class="num">${(a.absent || []).length}</td><td>${esc((a.absent || []).map(stuName).join(', '))}</td></tr>`).join('')}
+  </tbody></table></div>` : '<p class="muted">No attendance recorded yet.</p>'}`;
+}
+
+function markAll(form, on) {
+  form.querySelectorAll('input[name=present]').forEach(i => { i.checked = on; i.parentNode.className = on ? '' : 'absent'; });
+}
+
+function saveAttendance(form) {
+  const present = [], absent = [];
+  form.querySelectorAll('input[name=present]').forEach(i => (i.checked ? present : absent).push(i.value));
+  let rec = DB.attendance.find(a => a.date === attState.date && a.cls === attState.cls);
+  if (!rec) { rec = { id: uid(), date: attState.date, cls: attState.cls }; DB.attendance.push(rec); }
+  rec.present = present; rec.absent = absent; rec.updated = new Date().toISOString();
+  save(); toast(`Saved: ${present.length} present, ${absent.length} absent`); route();
+}
+
+/* ---------- score sheet ---------- */
+const scoreState = { cls: '', subject: '', session: '', term: '' };
+function viewScores() {
+  const s = S();
+  scoreState.cls = scoreState.cls || s.classes[0] || '';
+  scoreState.subject = scoreState.subject || s.subjects[0] || '';
+  scoreState.session = scoreState.session || s.session;
+  scoreState.term = scoreState.term || s.term;
+  const kids = DB.students.filter(x => inSchool(x) && x.cls === scoreState.cls).sort(byClassThenName);
+  const find = id => DB.results.find(r => r.student === id && r.subject === scoreState.subject && r.session === scoreState.session && r.term === scoreState.term);
+  return `<h1>Enter scores for a class</h1><p class="lead">Choose the class, subject and term. Type each child's test and exam scores, then press Save. Leave a row empty if the child has no score.</p>
+  <div class="bar filters">
+    <select onchange="scoreState.cls=this.value;route()">${optionList(s.classes, scoreState.cls)}</select>
+    <select onchange="scoreState.subject=this.value;route()">${optionList(s.subjects, scoreState.subject)}</select>
+    <select onchange="scoreState.term=this.value;route()">${optionList(TERMS, scoreState.term)}</select>
+    <input style="min-width:120px;width:130px" value="${esc(scoreState.session)}" onchange="scoreState.session=this.value.trim()||S().session;route()" title="Session">
+  </div>
+  ${kids.length ? `<form onsubmit="event.preventDefault();saveScores(this)"><div class="tablewrap scores"><table><thead><tr><th>Student</th><th>Test (out of ${s.caMax})</th><th>Exam (out of ${s.examMax})</th><th class="num">Total</th><th>Grade</th></tr></thead><tbody>
+    ${kids.map(k => { const r = find(k.id) || {}; return `<tr data-id="${k.id}"><td>${esc(fullName(k))}</td>
+      <td><input type="number" step="any" min="0" max="${s.caMax}" name="ca_${k.id}" value="${r.ca ?? ''}" oninput="rowTotal(this)"></td>
+      <td><input type="number" step="any" min="0" max="${s.examMax}" name="exam_${k.id}" value="${r.exam ?? ''}" oninput="rowTotal(this)"></td>
+      <td class="num tot">${r.total ?? ''}</td><td class="gr">${r.grade ?? ''}</td></tr>`; }).join('')}
+  </tbody></table></div><div id="formErr"></div><div class="bar"><button class="primary big" type="submit">Save scores</button></div></form>`
+  : `<div class="note">There are no students in ${esc(scoreState.cls)} yet.</div>`}`;
+}
+
+function rowTotal(input) {
+  const tr = input.closest('tr');
+  const ca = tr.querySelector('[name^=ca_]').value, ex = tr.querySelector('[name^=exam_]').value;
+  if (ca === '' && ex === '') { tr.querySelector('.tot').textContent = ''; tr.querySelector('.gr').textContent = ''; return; }
+  const r = { ca, exam: ex }; scoreTotals(r);
+  tr.querySelector('.tot').textContent = r.total; tr.querySelector('.gr').textContent = r.grade;
+}
+
+function saveScores(form) {
+  const s = S(); let saved = 0, removed = 0; const errs = [];
+  form.querySelectorAll('tbody tr').forEach(tr => {
+    const id = tr.dataset.id;
+    const ca = tr.querySelector('[name^=ca_]').value.trim(), ex = tr.querySelector('[name^=exam_]').value.trim();
+    const existing = DB.results.find(r => r.student === id && r.subject === scoreState.subject && r.session === scoreState.session && r.term === scoreState.term);
+    if (ca === '' && ex === '') {
+      if (existing) { DB.results.splice(DB.results.indexOf(existing), 1); removed++; }
+      return;
+    }
+    if (num(ca) > s.caMax || num(ex) > s.examMax || num(ca) < 0 || num(ex) < 0) { errs.push(stuName(id)); return; }
+    const r = existing || { id: uid(), student: id, subject: scoreState.subject, session: scoreState.session, term: scoreState.term, cls: scoreState.cls, created: new Date().toISOString() };
+    r.ca = num(ca); r.exam = num(ex); r.updated = new Date().toISOString(); scoreTotals(r);
+    if (!existing) DB.results.push(r);
+    saved++;
+  });
+  save();
+  if (errs.length) {
+    $('#formErr').innerHTML = `<div class="note bad">These scores are too high and were not saved: ${esc(errs.join(', '))}. Test is out of ${s.caMax}, exam is out of ${s.examMax}.</div>`;
+    toast(saved + ' saved, ' + errs.length + ' need fixing');
+  } else { toast(saved + ' scores saved' + (removed ? ', ' + removed + ' removed' : '')); }
+}
+
+/* ---------- report card ---------- */
+const reportState = { student: '', session: '', term: '' };
+function viewReport(q) {
+  const s = S();
+  if (q.student) reportState.student = q.student;
+  reportState.session = reportState.session || s.session;
+  reportState.term = reportState.term || s.term;
+  const st = stu(reportState.student);
+  const pick = `<div class="no-print"><h1>Report card</h1><p class="lead">Choose a student and a term, then press Print.</p>
+  <div class="bar filters">
+    <select onchange="reportState.student=this.value;go('report')">${studentOptions(reportState.student)}</select>
+    <select onchange="reportState.term=this.value;go('report')">${optionList(TERMS, reportState.term)}</select>
+    <input style="min-width:120px;width:130px" value="${esc(reportState.session)}" onchange="reportState.session=this.value.trim()||S().session;go('report')" title="Session">
+    ${st ? '<button class="primary" onclick="window.print()">Print</button>' : ''}
+  </div></div>`;
+  if (!st) return pick;
+  const match = r => r.session === reportState.session && r.term === reportState.term;
+  const rows = DB.results.filter(r => r.student === st.id && match(r)).sort((a, b) => String(a.subject).localeCompare(b.subject));
+  if (!rows.length) return pick + `<div class="note">No scores for ${esc(fullName(st))} in ${esc(reportState.term)} ${esc(reportState.session)}.</div>`;
+  const cls = rows[0].cls || st.cls;
+  const max = num(s.caMax) + num(s.examMax) || 100;
+  const avgOf = list => list.reduce((t, r) => t + num(r.total), 0) / list.length / max * 100;
+  const classmates = {};
+  DB.results.filter(r => match(r) && r.cls === cls).forEach(r => (classmates[r.student] = classmates[r.student] || []).push(r));
+  const avgs = Object.entries(classmates).map(([id, l]) => [id, avgOf(l)]).sort((a, b) => b[1] - a[1]);
+  const myAvg = avgOf(rows);
+  const position = avgs.filter(a => a[1] > myAvg + 1e-9).length + 1;
+  const total = rows.reduce((t, r) => t + num(r.total), 0);
+  return pick + `<div class="doc">
+    <div class="head"><div class="name">${esc(s.schoolName)}</div><div>${esc(s.address)}${s.phone ? ' · ' + esc(s.phone) : ''}</div><div style="margin-top:8px;font-weight:700">STUDENT REPORT CARD: ${esc(reportState.term.toUpperCase())}, ${esc(reportState.session)} SESSION</div></div>
+    <dl>
+      <dt>Name</dt><dd>${esc(fullName(st))}</dd>
+      <dt>Admission number</dt><dd>${esc(st.admNo)}</dd>
+      <dt>Class</dt><dd>${esc(cls)}</dd>
+      <dt>Position in class</dt><dd>${ordinal(position)} out of ${avgs.length}</dd>
+    </dl>
+    <div class="tablewrap" style="margin:18px 0"><table><thead><tr><th>Subject</th><th class="num">Test (${s.caMax})</th><th class="num">Exam (${s.examMax})</th><th class="num">Total (${max})</th><th>Grade</th><th>Remark</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${esc(r.subject)}</td><td class="num">${r.ca}</td><td class="num">${r.exam}</td><td class="num">${r.total}</td><td>${r.grade}</td><td>${REMARK[r.grade] || ''}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td>${rows.length} subjects</td><td></td><td></td><td class="num">${total}</td><td colspan="2">Average: ${myAvg.toFixed(1)}%</td></tr></tfoot></table></div>
+    <p class="muted" style="font-size:0.85rem">Grades: A 70 and above (Excellent), B 60 to 69 (Very good), C 50 to 59 (Good), D 45 to 49 (Fair), E 40 to 44 (Poor), F below 40 (Fail).</p>
+    <p>Class teacher's comment: ____________________________________________</p>
+    <p>Head teacher's comment: ____________________________________________</p>
+    <div class="sign"><div>Class teacher's signature</div><div>Head teacher's signature and stamp</div></div>
+  </div>`;
+}
+
+/* ---------- settings and backup ---------- */
+function viewSettings() {
+  const s = S();
+  const last = s.lastBackup ? fmtDate(s.lastBackup.slice(0, 10)) : 'never';
+  return `<h1>Settings and backup</h1><p class="lead">School details, classes, subjects and fees. Backups are saved here too.</p>
+  <div class="card">
+    <h2 style="margin-top:0">Backup</h2>
+    <p>All records are kept inside this browser on this computer. If the computer is lost, broken, or the browser history is cleared, the records go with it. Save a backup file at least once a week and copy it to a flash drive, your email or Google Drive.</p>
+    <p>Last backup: <strong>${last}</strong>.</p>
+    <div class="bar">
+      <button class="primary big" onclick="backup()">Save a backup file</button>
+      <label class="btn big" style="cursor:pointer">Restore from a backup file<input type="file" accept=".json,application/json" style="display:none" onchange="restore(this)"></label>
+    </div>
+    <p class="muted">To move records to another computer: save a backup here, copy the file over, open this page on the other computer and choose "Restore from a backup file".</p>
+  </div>
+  <form class="card" onsubmit="event.preventDefault();saveSettings(this)">
+    <h2 style="margin-top:0">School details</h2>
+    <div class="grid">
+      <label class="field"><span>School name</span><input name="schoolName" value="${esc(s.schoolName)}" required></label>
+      <label class="field"><span>Address</span><input name="address" value="${esc(s.address)}"></label>
+      <label class="field"><span>Phone number</span><input name="phone" value="${esc(s.phone)}"></label>
+      <label class="field"><span>Current session</span><input name="session" value="${esc(s.session)}" required><small>For example 2026/2027</small></label>
+      <label class="field"><span>Current term</span><select name="term">${optionList(TERMS, s.term)}</select></label>
+      <label class="field"><span>Highest test (CA) score</span><input name="caMax" type="number" min="1" value="${s.caMax}"></label>
+      <label class="field"><span>Highest exam score</span><input name="examMax" type="number" min="1" value="${s.examMax}"></label>
+    </div>
+    <h2>Classes and subjects</h2>
+    <div class="grid">
+      <label class="field"><span>Classes (one on each line, youngest first)</span><textarea name="classes" rows="10" style="min-height:220px">${esc(s.classes.join('\n'))}</textarea></label>
+      <label class="field"><span>Subjects (one on each line)</span><textarea name="subjects" rows="10" style="min-height:220px">${esc(s.subjects.join('\n'))}</textarea></label>
+    </div>
+    <h2>School fees for each class (per term)</h2>
+    <p class="muted">Used to work out who is owing. Leave empty for classes you don't charge.</p>
+    <div class="grid">${s.classes.map((c, i) => `<label class="field"><span>${esc(c)}</span><input name="fee_${i}" inputmode="decimal" placeholder="₦" value="${s.fees[c] ? Number(s.fees[c]).toLocaleString('en-NG') : ''}"></label>`).join('')}</div>
+    <div class="bar" style="margin-top:20px"><button class="primary big" type="submit">Save settings</button></div>
+  </form>
+  <div class="card">
+    <h2 style="margin-top:0">Start a new term</h2>
+    <p>At the start of a new term, change "Current term" above and press Save settings. Nothing is deleted. Old payments, scores and attendance stay in the records.</p>
+    <h2>Promote students to the next class</h2>
+    <p>Use this at the start of a new session (September). Every student in school moves up one class. Students in the last class (${esc(s.classes[s.classes.length - 1] || '')}) are marked as Graduated.</p>
+    <button onclick="promoteAll()">Promote all students</button>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">Delete everything</h2>
+    <p>This removes every record from this computer. Save a backup first.</p>
+    <button class="danger" onclick="wipe()">Delete all records</button>
+  </div>`;
+}
+
+function saveSettings(form) {
+  const s = S(), e = form.elements;
+  const oldClasses = s.classes.slice();
+  const fees = {};
+  oldClasses.forEach((c, i) => { const v = e['fee_' + i] ? num(e['fee_' + i].value) : 0; if (v) fees[c] = v; });
+  s.schoolName = e.schoolName.value.trim() || 'Mowe School';
+  s.address = e.address.value.trim();
+  s.phone = e.phone.value.trim();
+  s.session = e.session.value.trim() || currentSession();
+  s.term = e.term.value;
+  s.caMax = num(e.caMax.value) || 40;
+  s.examMax = num(e.examMax.value) || 60;
+  s.classes = e.classes.value.split('\n').map(x => x.trim()).filter(Boolean);
+  s.subjects = e.subjects.value.split('\n').map(x => x.trim()).filter(Boolean);
+  s.fees = {};
+  s.classes.forEach(c => { if (fees[c]) s.fees[c] = fees[c]; });
+  save(); toast('Settings saved'); route();
+}
+
+function promoteAll() {
+  const cl = S().classes;
+  const kids = DB.students.filter(inSchool);
+  if (!kids.length) { alert('There are no students in school.'); return; }
+  if (!confirm('Move all ' + kids.length + ' students up one class? Students in ' + cl[cl.length - 1] + ' will be marked as Graduated.\n\nSave a backup first if you have not.')) return;
+  let moved = 0, grad = 0;
+  kids.forEach(k => {
+    const i = cl.indexOf(k.cls);
+    if (i < 0) return;
+    if (i === cl.length - 1) { k.status = 'Graduated'; grad++; }
+    else { k.cls = cl[i + 1]; moved++; }
+  });
+  save(); alert(moved + ' students moved up. ' + grad + ' graduated.'); route();
+}
+
+function backup() {
+  const now = new Date().toISOString();
+  DB.settings.lastBackup = now;
+  save();
+  const data = { app: 'mowe-school-records', version: 1, savedAt: now, data: DB };
+  download(S().schoolName.replace(/[^\w ]+/g, '') + ' backup ' + today() + '.json', JSON.stringify(data, null, 1), 'application/json');
+  toast('Backup file saved to your Downloads folder');
+  setTimeout(route, 300);
+}
+
+function restore(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let parsed;
+    try { parsed = JSON.parse(reader.result); } catch (e) { alert('This file is not a backup file from this system.'); return; }
+    const d = parsed && parsed.data;
+    if (!d || !Array.isArray(d.students)) { alert('This file is not a backup file from this system.'); return; }
+    const when = parsed.savedAt ? fmtDate(parsed.savedAt.slice(0, 10)) : 'an unknown date';
+    if (!confirm('This backup was saved on ' + when + ' and has ' + d.students.length + ' students and ' + (d.payments || []).length + ' payments.\n\nRestoring will REPLACE all records on this computer with the records in the backup. Continue?')) return;
+    DB = mergeDB(d); save(); toast('Records restored'); go('home');
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+function wipe() {
+  const word = prompt('This deletes every record on this computer. Type DELETE to confirm.');
+  if (word !== 'DELETE') { if (word !== null) alert('Nothing was deleted.'); return; }
+  DB = blankDB(); save(); toast('All records deleted'); go('home');
+}
+
+/* ---------- help ---------- */
+function viewHelp() {
+  return `<div class="help"><h1>How to use</h1><p class="lead">A short guide for everyone using the records.</p>
+  <div class="card"><h2 style="margin-top:0">The basics</h2><ul>
+    <li>Use the menu to move between sections.</li>
+    <li>To add something, press the green "+ Add" button.</li>
+    <li>To see or change a record, click on its row in the table.</li>
+    <li>Everything is saved the moment you press Save. There is no need to save the page.</li>
+    <li>Use the search box to find a name, receipt number or phone number quickly.</li>
+    <li>"Download for Excel" gives you a file you can open in Excel or Google Sheets.</li>
+  </ul></div>
+  <div class="card"><h2 style="margin-top:0">Every day</h2><ol>
+    <li>Take attendance: open Attendance, choose the class, untick the absent children, press Save attendance.</li>
+    <li>When a parent pays: open Fees and payments, press "+ Add payment", choose the student, type the amount, press Save. Print the receipt.</li>
+    <li>When the school spends money: open Expenses and add it.</li>
+  </ol></div>
+  <div class="card"><h2 style="margin-top:0">End of term</h2><ol>
+    <li>Open Results, press "Enter scores for a class". Choose the class and subject and type the scores. Do this for each subject.</li>
+    <li>Press "Print report card", choose a student, and print.</li>
+    <li>Open "Who is owing school fees?" to see and print the list of students still owing.</li>
+  </ol></div>
+  <div class="card"><h2 style="margin-top:0">Start of a new term or session</h2><ol>
+    <li>Save a backup.</li>
+    <li>In Settings and backup, change the current term (and session in September). Press Save settings.</li>
+    <li>In September only, press "Promote all students" to move everybody up one class.</li>
+  </ol></div>
+  <div class="card"><h2 style="margin-top:0">Keep the records safe</h2><ul>
+    <li>The records live only on this computer, inside this browser. Use the same computer and the same browser every time.</li>
+    <li>Every Friday, go to Settings and backup and press "Save a backup file". Copy the file to a flash drive or send it to the school email.</li>
+    <li>Do not clear the browser history or "site data" on this computer.</li>
+    <li>If a child leaves, change their Status to "Left the school". Don't delete them, so their payment history stays.</li>
+  </ul></div></div>`;
+}
+
+route();
+</script>
+</body>
+</html>
